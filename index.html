@@ -2,7 +2,7 @@
 <html lang="bn">
 <head>
     <meta charset="UTF-8">
-    <meta name="dms-app-version" content="2026-11-27-kyc-whatsapp-v251">
+    <meta name="dms-app-version" content="2026-11-29-kyc-number-v252">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -1735,7 +1735,7 @@ body.app-logged-in #view-login{display:none!important}
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-11-27-kyc-whatsapp-v251';
+        const APP_CACHE_VERSION = '2026-11-29-kyc-number-v252';
         const APP_RELEASED_AT = 1795526302814;
         // Remove old automatic-reload parameters without reloading the page.
         try {
@@ -6515,7 +6515,37 @@ function renderKycStatus(){
     const pages=Math.max(1,Math.ceil(rows.length/kycStatusPageSize));kycStatusPage=Math.min(kycStatusPage,pages);
     document.getElementById('kyc-page-controls').innerHTML='<label>Rows <select aria-label="KYC rows per page" onchange="kycStatusPageSize=Number(this.value);kycStatusPage=1;renderKycStatus()">'+[25,50,100].map(n=>'<option value="'+n+'"'+(n===kycStatusPageSize?' selected':'')+'>'+n+'</option>').join('')+'</select></label><button type="button" class="btn btn-sm btn-sec" '+(kycStatusPage===1?'disabled':'')+' onclick="kycStatusPage--;renderKycStatus()">Previous</button><span>'+kycStatusPage+' / '+pages+' · '+rows.length+' records</span><button type="button" class="btn btn-sm btn-sec" '+(kycStatusPage===pages?'disabled':'')+' onclick="kycStatusPage++;renderKycStatus()">Next</button>';
     rows=rows.slice((kycStatusPage-1)*kycStatusPageSize,kycStatusPage*kycStatusPageSize);
-    body.innerHTML=rows.length?rows.map(r=>'<tr><td data-label="Collection Date" class="kyc-collection-date" title="'+escapeMorningHtml(r.collectionDate||'')+'">'+escapeMorningHtml(kycShortCollectionDate(r.collectionDate))+'</td><td data-label="DSO Wallet">'+escapeMorningHtml(r.dsoWallet?String(r.dsoWallet).slice(-3):'')+'</td><td data-label="Uddokta Number">'+escapeMorningHtml(r.uddoktaNumber||'')+'</td><td data-label="Shop Name">'+kycTruncated(r.shopName)+'</td><td data-label="Owner Name">'+kycTruncated(r.ownerName,22)+'</td><td data-label="Contact Number">'+escapeMorningHtml(r.ownerContact||'')+'</td><td data-label="Thana">'+kycTruncated(r.thana)+'</td><td data-label="Bazar Name">'+kycTruncated(r.bazarName,22)+'</td><td data-label="Picture">'+(r.hasPhoto?'<button type="button" class="btn btn-sm btn-sec" onclick="showKycPicture(\''+escapeMorningHtml(r.id)+'\')">View</button>':'—')+'</td><td data-label="Location">'+kycTruncated(r.locationName||r.gps)+'</td><td data-label="Submitted By">'+escapeMorningHtml(r.submittedBy||'')+'</td><td data-label="Current Status">'+kycStatusControl(r)+'</td><td data-label="Status Date">'+escapeMorningHtml(kycStatusDate(r))+'</td><td data-label="Status History" class="kyc-status-history">'+kycStatusHistoryHtml(r)+'</td><td data-label="Rejection Reason" class="kyc-reason">'+escapeMorningHtml(r.rejectionReason||'—')+'</td></tr>').join(''):'<tr><td colspan="15" class="empty-state">'+(kycSnapshotError?'KYC data load হয়নি: '+escapeMorningHtml(kycSnapshotError)+' — Refresh চাপুন।':!kycSnapshotLoaded?'Loading KYC records…':'No KYC record found.')+'</td></tr>';
+    body.innerHTML=rows.length?rows.map(r=>'<tr><td data-label="Collection Date" class="kyc-collection-date" title="'+escapeMorningHtml(r.collectionDate||'')+'">'+escapeMorningHtml(kycShortCollectionDate(r.collectionDate))+'</td><td data-label="DSO Wallet">'+escapeMorningHtml(r.dsoWallet?String(r.dsoWallet).slice(-3):'')+'</td><td data-label="Uddokta Number">'+escapeMorningHtml(r.uddoktaNumber||'')+(getRoleInfo().role==='Admin'&&r.submissionState!=='pending'?'<button type="button" class="btn btn-sm btn-sec" data-kyc-number-id="'+escapeMorningHtml(r.id)+'" onclick="editKycNumber(this)"'+(kycStatusPendingIds.has(String(r.id))?' disabled':'')+'>Edit</button>':'')+'</td><td data-label="Shop Name">'+kycTruncated(r.shopName)+'</td><td data-label="Owner Name">'+kycTruncated(r.ownerName,22)+'</td><td data-label="Contact Number">'+escapeMorningHtml(r.ownerContact||'')+'</td><td data-label="Thana">'+kycTruncated(r.thana)+'</td><td data-label="Bazar Name">'+kycTruncated(r.bazarName,22)+'</td><td data-label="Picture">'+(r.hasPhoto?'<button type="button" class="btn btn-sm btn-sec" onclick="showKycPicture(\''+escapeMorningHtml(r.id)+'\')">View</button>':'—')+'</td><td data-label="Location">'+kycTruncated(r.locationName||r.gps)+'</td><td data-label="Submitted By">'+escapeMorningHtml(r.submittedBy||'')+'</td><td data-label="Current Status">'+kycStatusControl(r)+'</td><td data-label="Status Date">'+escapeMorningHtml(kycStatusDate(r))+'</td><td data-label="Status History" class="kyc-status-history">'+kycStatusHistoryHtml(r)+'</td><td data-label="Rejection Reason" class="kyc-reason">'+escapeMorningHtml(r.rejectionReason||'—')+'</td></tr>').join(''):'<tr><td colspan="15" class="empty-state">'+(kycSnapshotError?'KYC data load হয়নি: '+escapeMorningHtml(kycSnapshotError)+' — Refresh চাপুন।':!kycSnapshotLoaded?'Loading KYC records…':'No KYC record found.')+'</td></tr>';
+}
+async function editKycNumber(button){
+    if(getRoleInfo().role!=='Admin')return;
+    const id=button.dataset.kycNumberId;
+    const record=kycRecords.find(row=>String(row.id)===id);
+    if(!record||kycStatusPendingIds.has(id))return;
+    const oldNumber=String(record.uddoktaNumber??'');
+    const entered=prompt('নতুন Uddokta Number লিখুন:',oldNumber);
+    if(entered===null)return;
+    const newNumber=normalizeKycNumber(entered);
+    if(!/^01[0-9]{9}$/.test(newNumber)){kycAlert('সঠিক ১১ সংখ্যার উদ্যোক্তা নম্বর দিন।','error');return;}
+    if(newNumber===oldNumber)return;
+    if(!confirm(oldNumber+' → '+newNumber+'। এই KYC-এর নম্বর বদলাবেন?'))return;
+    const generation=appSessionGeneration;
+    kycStatusPendingIds.add(id);renderKycStatus();
+    try{
+        const auth=window.firebase?.auth?.()?.currentUser;
+        if(!auth)throw Error('আবার Sign in করুন।');
+        const result=await authServerRequest('/admin/kyc-number',{idToken:await auth.getIdToken(),recordId:id,oldNumber,newNumber});
+        if(generation!==appSessionGeneration)return;
+        const current=kycRecords.find(row=>String(row.id)===id);
+        if(current&&result.record)Object.assign(current,result.record);
+        firebaseRestWrite('dms_live_update_signal',JSON.stringify({type:'kyc-status',revision:Date.now(),recordId:id}),'PUT',null,8000).catch(()=>{});
+        kycAlert('উদ্যোক্তা নম্বর আপডেট হয়েছে।','success');
+    }catch(error){
+        if(generation===appSessionGeneration)kycAlert(error.message||'উদ্যোক্তা নম্বর সেভ হয়নি।','error');
+    }finally{
+        kycStatusPendingIds.delete(id);
+        if(generation===appSessionGeneration)renderKycStatus();
+    }
 }
 function submitKycStatusUpdate(id,selectId,button){const select=document.getElementById(selectId);if(!select){kycAlert('Status selection পাওয়া যায়নি। আবার চেষ্টা করুন।','error');return;}updateKycStatus(id,select.value,button,select);}
 async function updateKycStatus(id,status,button,select){
