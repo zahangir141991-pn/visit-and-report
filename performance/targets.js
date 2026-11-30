@@ -44,6 +44,13 @@ function importWorkbook(sheets){
  }
  return {targets,metrics};
 }
+function morningReportAmount(value){
+ const raw=String(value??'').normalize('NFKC').trim();
+ if(!raw||/^[-–—]$/.test(raw))return 0;
+ let text=raw.replace(/[০-৯]/g,d=>String(d.charCodeAt(0)-0x09e6)).replace(/[,৳\s]/g,'').replace(/^−/,'-');
+ if(/^\(\d[\d.]*\)$/.test(text))text='-'+text.slice(1,-1);
+ return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text)?Number(text):NaN;
+}
 function achievementMetrics(report,map){
  const result={};
  for(const [metric,column] of Object.entries({ci:map.mtdCashIn,co:map.mtdCashOut,islamic:map.islamicCico,five:map.mtdTxn})){
@@ -51,14 +58,14 @@ function achievementMetrics(report,map){
   result[metric]={};
   for(const row of report.rows){
    const d=wallet(row[map.dso]);if(!d)continue;
-   const raw=String(row[column]??'').trim(),v=raw?amount(raw):0;
+   const v=morningReportAmount(row[column]);
    if(!Number.isFinite(v))throw Error('Invalid Morning Report value for DSO '+d);
    result[metric][d]=(result[metric][d]||0)+(metric==='five'?Number(v>=500000):v);
   }
  }
  return result;
 }
-function snapshot(report,map){const out={};for(const row of report.rows){const key=wallet(row[map.dso]);if(!key)continue;const raw=String(row[map.mtdTxn]??'').trim();const n=raw?amount(raw):0;if(!Number.isFinite(n))throw Error('Invalid MTD TXN for DSO '+key);out[key]=(out[key]||0)+n;}return out;}
+function snapshot(report,map){const out={};for(const row of report.rows){const key=wallet(row[map.dso]);if(!key)continue;const n=morningReportAmount(row[map.mtdTxn]);if(!Number.isFinite(n))throw Error('Invalid MTD TXN for DSO '+key);out[key]=(out[key]||0)+n;}return out;}
 function morningAsOf(reportDate){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(reportDate))throw Error('Select a valid Morning Report date.');
  const date=new Date(reportDate+'T00:00:00Z');if(!Number.isFinite(+date)||date.toISOString().slice(0,10)!==reportDate)throw Error('Invalid Morning Report date.');
