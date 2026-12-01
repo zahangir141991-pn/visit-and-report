@@ -90,3 +90,15 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+#view-dashboard .executive-summary-card {
+  max-width: 28rem;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+}
+#view-dashboard .executive-target-summary { margin: 0; }
+#view-dashboard .executive-target-summary caption {
+  text-align: left;
+  font-weight: 700;
+  padding: 0 7px 5px;
+}

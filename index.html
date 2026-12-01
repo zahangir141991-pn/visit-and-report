@@ -2,7 +2,7 @@
 <html lang="bn">
 <head>
     <meta charset="UTF-8">
-    <meta name="dms-app-version" content="2026-11-29-kyc-number-v252">
+    <meta name="dms-app-version" content="2026-12-01-dashboard-target-v253">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -905,7 +905,7 @@ body:has(#view-kyc-status.active) #app-copyright,body:has(#view-kyc-status.activ
 .uploads-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px;margin-bottom:16px}
 .uploads-detail{text-align:left;margin-bottom:10px}.uploads-detail summary{font-weight:700;cursor:pointer;padding:5px 0}
 .uploads-detail[open] summary{margin-bottom:12px}
-</style><link rel="stylesheet" href="assets/executive-dashboard.css?v=237">
+</style><link rel="stylesheet" href="assets/executive-dashboard.css?v=238">
 <style>#view-kyc-status .kyc-table td.kyc-collection-date{white-space:nowrap!important;word-break:normal!important;overflow-wrap:normal!important;min-width:88px}</style>
 <style id="kyc-compact-cells">
 @media(min-width:768px){
@@ -1050,6 +1050,18 @@ body.app-logged-in #view-login{display:none!important}
 
             <!-- Dashboard Page -->
             <div id="view-dashboard" class="page active">
+                <div class="card executive-summary-card">
+                        <table class="executive-target-summary" aria-label="Monthly target and achievement by metric">
+                            <caption>Monthly Target &amp; Achievement</caption>
+                            <thead><tr><th scope="col">Metric</th><th scope="col">Target</th><th scope="col">Achievement %</th></tr></thead>
+                            <tbody id="target-metric-summary">
+                                <tr data-metric="cico"><th scope="row">CICO</th><td>—</td><td>—</td></tr>
+                                <tr data-metric="ci"><th scope="row">Cash In</th><td>—</td><td>—</td></tr>
+                                <tr data-metric="islamic"><th scope="row">Islamic CICO</th><td>—</td><td>—</td></tr>
+                                <tr data-metric="five"><th scope="row">5 Lac+</th><td>—</td><td>—</td></tr>
+                            </tbody>
+                        </table>
+                </div>
                 <section class="executive-board target-card" aria-labelledby="target-title">
                     <aside class="executive-filters"><div class="executive-filter-title">Refine overview <span>☷</span></div>
                         <label>Reporting month<input type="month" id="target-month" onchange="DmsTargets.load()"></label>
@@ -1060,15 +1072,7 @@ body.app-logged-in #view-login{display:none!important}
                     </aside>
                     <div class="executive-content">
                         <h3 class="sr-only" id="target-title">Target vs Achievement</h3>
-                        <table class="executive-target-summary" aria-label="Monthly target and achievement by metric">
-                            <thead><tr><th scope="col">Metric</th><th scope="col">Target</th><th scope="col">Achievement %</th></tr></thead>
-                            <tbody id="target-metric-summary">
-                                <tr data-metric="cico"><th scope="row">CICO</th><td>—</td><td>—</td></tr>
-                                <tr data-metric="ci"><th scope="row">Cash In</th><td>—</td><td>—</td></tr>
-                                <tr data-metric="islamic"><th scope="row">Islamic CICO</th><td>—</td><td>—</td></tr>
-                                <tr data-metric="five"><th scope="row">5 Lac+</th><td>—</td><td>—</td></tr>
-                            </tbody>
-                        </table>
+
                         <div class="target-kpis executive-kpis">
                             <div><span>Monthly Target</span><strong id="target-goal">—</strong><small>Selected month</small></div>
                             <div><span>MTD Achievement</span><strong id="target-actual">—</strong><small>Reported cumulative total</small></div>
@@ -1744,8 +1748,8 @@ body.app-logged-in #view-login{display:none!important}
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-11-29-kyc-number-v252';
-        const APP_RELEASED_AT = 1795526302814;
+        const APP_CACHE_VERSION = '2026-12-01-dashboard-target-v253';
+        const APP_RELEASED_AT = 1796131031167;
         // Remove old automatic-reload parameters without reloading the page.
         try {
             const cleanUrl=new URL(location.href);
@@ -6954,7 +6958,7 @@ function isOlderUploadedReport(candidate,current){
 }
 </script>
 
-<script src="performance/executive.js?v=172"></script><script src="performance/targets.js?v=173"></script><script src="performance/analytics.js?v=188"></script><script src="performance/app.js?v=202"></script>
+<script src="performance/executive.js?v=172"></script><script src="performance/targets.js?v=174"></script><script src="performance/analytics.js?v=188"></script><script src="performance/app.js?v=202"></script>
 <style id="dms-login-design-v163">
 body:not(.app-logged-in){background:#f3f6fb}
 body:not(.app-logged-in) #view-login{background:radial-gradient(ellipse at 50% 0%,#e8eefb 0%,transparent 58%),#f3f6fb;padding:32px 20px 80px;min-height:100vh;min-height:100dvh}
