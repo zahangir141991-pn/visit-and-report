@@ -102,3 +102,22 @@
   font-weight: 700;
   padding: 0 7px 5px;
 }
+/* This compact summary must fit the viewport independently of report tables. */
+#view-dashboard .executive-target-summary {
+  min-width: 0;
+  table-layout: fixed;
+}
+#view-dashboard .executive-target-summary :is(th, td) {
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+}
+#view-dashboard .executive-target-summary :is(th, td):last-child {
+  width: 20%;
+}
+@media (max-width: 480px) {
+  #view-dashboard .executive-summary-card { padding-inline: 6px; }
+  #view-dashboard .executive-target-summary :is(th, td) {
+    padding: 5px 3px;
+    font-size: clamp(10px, 2.9vw, 12px);
+  }
+}
