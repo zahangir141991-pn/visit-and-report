@@ -2,7 +2,7 @@
 <html lang="bn">
 <head>
     <meta charset="UTF-8">
-    <meta name="dms-app-version" content="2026-12-01-performance-print-v260">
+    <meta name="dms-app-version" content="2026-12-01-performance-print-v261">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -894,6 +894,8 @@ body:has(#view-kyc-status.active) #app-copyright,body:has(#view-kyc-status.activ
 #view-monthly-performance .perf-metric-actions{display:flex;align-items:flex-end;gap:10px;flex:0 1 auto;min-width:0;max-width:100%}
 #view-monthly-performance .perf-metric-actions label{flex:1 1 auto;min-width:0}
 #view-monthly-performance #perf-print{flex:0 0 auto;width:auto!important;margin:0;white-space:nowrap}
+#main-app #view-monthly-performance .perf-filters:has(.perf-metric-actions) :is(select,#perf-print){box-sizing:border-box;height:38px!important;min-height:38px!important;margin:0!important}
+#main-app #view-monthly-performance #perf-print{display:inline-flex!important;align-items:center;justify-content:center;padding-block:0!important}
 .perf-panel{background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:14px;margin:10px 0;color:#102132}.perf-panel h3{margin:0 0 10px;font-size:15px}.perf-filters,.perf-chart-header{display:flex;flex-wrap:wrap;align-items:end;gap:10px}.perf-filters[hidden],.perf-filters [hidden]{display:none!important}.perf-filters label,.perf-chart-header label{font-size:12px;font-weight:600;color:#243746;display:grid;gap:4px}.perf-filters input,.perf-filters select,.perf-chart-header select{min-height:36px;border:1px solid #aab9c5;border-radius:7px;padding:5px 8px;color:#102132;background:#fff;max-width:210px}.perf-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}.perf-card{background:#edf7f3;border:1px solid #b8d8cb;border-radius:9px;padding:9px}.perf-card span{display:block;color:#345348;font-size:11px;font-weight:600}.perf-card strong{display:block;font-size:16px;color:#123c2c;margin-top:5px}.perf-chart{overflow-x:auto}.perf-chart svg{display:block;min-width:480px;width:100%;height:auto}.perf-chart-header{justify-content:space-between}.perf-table{overflow:auto}.perf-table table{border-collapse:collapse;width:100%;min-width:950px;font-size:12px}.perf-table th,.perf-table td{border:1px solid #cbd5e1;padding:8px;text-align:center}.perf-table thead th{background:#173f50;color:white;white-space:nowrap}.perf-table tbody tr:nth-child(even){background:#edf5f7}.perf-panel p,.perf-panel small{color:#364b57;font-size:12px}@media(max-width:600px){.perf-panel{padding:10px}.perf-filters label{flex:1 1 135px}.perf-filters input,.perf-filters select{max-width:100%;width:100%}}</style>
 <style>
 .target-card{text-align:left}.target-card .section-head{flex-wrap:wrap;gap:12px}.target-card input{max-width:100%}
@@ -1752,8 +1754,8 @@ body.app-logged-in #view-login{display:none!important}
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-12-01-performance-print-v260';
-        const APP_RELEASED_AT = 1796135657671;
+        const APP_CACHE_VERSION = '2026-12-01-performance-print-v261';
+        const APP_RELEASED_AT = 1796135895065;
         // Remove old automatic-reload parameters without reloading the page.
         try {
             const cleanUrl=new URL(location.href);
