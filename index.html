@@ -2,7 +2,7 @@
 <html lang="bn">
 <head>
     <meta charset="UTF-8">
-    <meta name="dms-app-version" content="2026-12-01-dashboard-target-v255">
+    <meta name="dms-app-version" content="2026-12-01-dashboard-target-v256">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -1055,10 +1055,10 @@ body.app-logged-in #view-login{display:none!important}
                             <caption>Monthly Target &amp; Achievement</caption>
                             <thead><tr><th scope="col">Metric</th><th scope="col">Target</th><th scope="col">Achievement</th><th scope="col">Achievement %</th></tr></thead>
                             <tbody id="target-metric-summary">
-                                <tr data-metric="cico"><th scope="row">CICO</th><td>—</td><td>—</td><td>—</td></tr>
-                                <tr data-metric="ci"><th scope="row">Cash In</th><td>—</td><td>—</td><td>—</td></tr>
-                                <tr data-metric="islamic"><th scope="row">Islamic CICO</th><td>—</td><td>—</td><td>—</td></tr>
-                                <tr data-metric="five"><th scope="row">5 Lac+</th><td>—</td><td>—</td><td>—</td></tr>
+                                <tr data-metric="cico"><th scope="row">CICO<small class="target-coverage"></small></th><td>—</td><td>—</td><td>—</td></tr>
+                                <tr data-metric="ci"><th scope="row">Cash In<small class="target-coverage"></small></th><td>—</td><td>—</td><td>—</td></tr>
+                                <tr data-metric="islamic"><th scope="row">Islamic CICO<small class="target-coverage"></small></th><td>—</td><td>—</td><td>—</td></tr>
+                                <tr data-metric="five"><th scope="row">5 Lac+<small class="target-coverage"></small></th><td>—</td><td>—</td><td>—</td></tr>
                             </tbody>
                         </table>
                 </div>
@@ -1748,8 +1748,8 @@ body.app-logged-in #view-login{display:none!important}
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-12-01-dashboard-target-v255';
-        const APP_RELEASED_AT = 1796132182458;
+        const APP_CACHE_VERSION = '2026-12-01-dashboard-target-v256';
+        const APP_RELEASED_AT = 1796132476605;
         // Remove old automatic-reload parameters without reloading the page.
         try {
             const cleanUrl=new URL(location.href);
@@ -6958,7 +6958,7 @@ function isOlderUploadedReport(candidate,current){
 }
 </script>
 
-<script src="performance/executive.js?v=172"></script><script src="performance/targets.js?v=175"></script><script src="performance/analytics.js?v=188"></script><script src="performance/app.js?v=202"></script>
+<script src="performance/executive.js?v=172"></script><script src="performance/targets.js?v=176"></script><script src="performance/analytics.js?v=188"></script><script src="performance/app.js?v=202"></script>
 <style id="dms-login-design-v163">
 body:not(.app-logged-in){background:#f3f6fb}
 body:not(.app-logged-in) #view-login{background:radial-gradient(ellipse at 50% 0%,#e8eefb 0%,transparent 58%),#f3f6fb;padding:32px 20px 80px;min-height:100vh;min-height:100dvh}
