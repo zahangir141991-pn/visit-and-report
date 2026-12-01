@@ -2,7 +2,7 @@
 <html lang="bn">
 <head>
     <meta charset="UTF-8">
-    <meta name="dms-app-version" content="2026-12-01-dashboard-target-v257">
+    <meta name="dms-app-version" content="2026-12-01-dashboard-target-v258">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -1053,7 +1053,7 @@ body.app-logged-in #view-login{display:none!important}
                 <div class="card executive-summary-card">
                         <table class="executive-target-summary" aria-label="Monthly target and achievement by metric">
                             <caption>Monthly Target &amp; Achievement</caption>
-                            <thead><tr><th scope="col">Metric</th><th scope="col">Target</th><th scope="col">Achievement</th><th scope="col">Achievement %</th></tr></thead>
+                            <thead><tr><th scope="col">Metric</th><th scope="col">Target</th><th scope="col">Achievement</th><th scope="col" aria-label="Achievement percentage">Ach%</th></tr></thead>
                             <tbody id="target-metric-summary">
                                 <tr data-metric="cico"><th scope="row">CICO<small class="target-coverage"></small></th><td>—</td><td>—</td><td>—</td></tr>
                                 <tr data-metric="ci"><th scope="row">Cash In<small class="target-coverage"></small></th><td>—</td><td>—</td><td>—</td></tr>
@@ -1748,8 +1748,8 @@ body.app-logged-in #view-login{display:none!important}
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-12-01-dashboard-target-v257';
-        const APP_RELEASED_AT = 1796132570287;
+        const APP_CACHE_VERSION = '2026-12-01-dashboard-target-v258';
+        const APP_RELEASED_AT = 1796132778586;
         // Remove old automatic-reload parameters without reloading the page.
         try {
             const cleanUrl=new URL(location.href);
