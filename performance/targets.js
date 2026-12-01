@@ -119,7 +119,8 @@ function paintMetricSummary(data,month,today){
   const metric=data?.[row.dataset.metric];
   const summary=metric?summarize(selectScope(metric,dss,dso,index),month,today):null;
   row.cells[1].textContent=summary?.total?money(summary.total):'—';
-  row.cells[2].textContent=summary?.pct==null?'—':summary.pct.toFixed(2)+'%';
+  row.cells[2].textContent=summary?.latest?money(summary.latest.amount):'—';
+  row.cells[3].textContent=summary?.pct==null?'—':summary.pct.toFixed(2)+'%';
  }
 }
 async function load(){const month=el('target-month').value;if(!currentUser||!month)return;const token=++revision,user=currentUser,session=appSessionGeneration,metricSelected=el('target-metric').value,signature=[user,session,month,metricSelected,el('target-filter-dss')?.value||'',el('target-filter-dso')?.value||''].join('|');const retained=lastGood===signature;el('target-status').textContent=retained?'Refreshing summary…':'Loading target summary…';if(!retained){paintMetricSummary();g.DmsExecutive?.clear();el('target-chart').replaceChildren();for(const id of ['goal','actual','pct','daily','trend','trend-pct'])el('target-'+id).textContent='—';}try{const idToken=await firebase.auth().currentUser.getIdToken();const metric=metricSelected;
