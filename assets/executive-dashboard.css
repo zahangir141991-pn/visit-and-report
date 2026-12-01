@@ -86,7 +86,7 @@
   text-align: left;
 }
 #view-dashboard .executive-target-summary :is(th, td):not(:first-child) {
-  text-align: right;
+  text-align: center;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -109,6 +109,7 @@
 }
 #view-dashboard .executive-target-summary :is(th, td) {
   white-space: normal !important;
+  vertical-align: middle;
   overflow-wrap: anywhere;
 }
 #view-dashboard .executive-target-summary :is(th, td):last-child {
