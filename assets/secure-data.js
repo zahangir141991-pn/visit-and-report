@@ -6,7 +6,7 @@
  function snapshot(value,key=null){return {key,val:()=>value??null,exists:()=>value!=null,numChildren:()=>Object.keys(value||{}).length,child:path=>snapshot(String(path).split('/').reduce((v,p)=>v?.[p],value),String(path).split('/').pop()),forEach:fn=>{for(const [k,v]of Object.entries(value||{}))if(fn(snapshot(v,k))===true)return true;return false;}};}
  function select(data,q){if(!q.order)return data;let rows=Object.entries(data||{});const val=([k,v])=>q.order==='$key'?k:q.order.split('/').reduce((x,p)=>x?.[p],v)??null;rows.sort((a,b)=>val(a)<val(b)?-1:val(a)>val(b)?1:a[0].localeCompare(b[0]));if('equal'in q)rows=rows.filter(r=>val(r)===q.equal);if('start'in q)rows=rows.filter(r=>val(r)>=q.start);if('end'in q)rows=rows.filter(r=>val(r)<=q.end);if(q.first)rows=rows.slice(0,q.first);if(q.last)rows=rows.slice(-q.last);return Object.fromEntries(rows);}
  function database(native,request){const subscriptions=handles();
-  function ref(path='',q={}){path=String(path).replace(/^\/+|\/+$/g,'');if(!roots.has(path.split('/')[0]))return native.ref(path);
+  function ref(path='',q={}){path=String(path).replace(/^\/+|\/+$/g,'');if(!path)return native.ref();if(!roots.has(path.split('/')[0]))return native.ref(path);
    const target=native.ref(path),own=new Set();const result={
     child:p=>ref(path+'/'+p,q),get key(){return path.split('/').pop();},toString:()=>target.toString(),
     orderByChild:order=>ref(path,{...q,order}),orderByKey:()=>ref(path,{...q,order:'$key'}),equalTo:equal=>ref(path,{...q,equal}),startAt:start=>ref(path,{...q,start}),endAt:end=>ref(path,{...q,end}),limitToFirst:first=>ref(path,{...q,first,order:q.order||'$key'}),limitToLast:last=>ref(path,{...q,last,order:q.order||'$key'}),
