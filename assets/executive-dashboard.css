@@ -71,3 +71,22 @@
     font-weight: 650;
   }
 }
+
+#view-dashboard .executive-target-summary {
+  width: 100%;
+  margin: 0 0 10px;
+  border-collapse: collapse;
+  color: inherit;
+  font-size: .78rem;
+}
+#view-dashboard .executive-target-summary :is(th, td) {
+  padding: 5px 7px;
+  border-bottom: 1px solid currentColor;
+  border-bottom-color: color-mix(in srgb, currentColor 18%, transparent);
+  text-align: left;
+}
+#view-dashboard .executive-target-summary :is(th, td):not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

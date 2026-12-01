@@ -905,7 +905,7 @@ body:has(#view-kyc-status.active) #app-copyright,body:has(#view-kyc-status.activ
 .uploads-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px;margin-bottom:16px}
 .uploads-detail{text-align:left;margin-bottom:10px}.uploads-detail summary{font-weight:700;cursor:pointer;padding:5px 0}
 .uploads-detail[open] summary{margin-bottom:12px}
-</style><link rel="stylesheet" href="assets/executive-dashboard.css?v=236">
+</style><link rel="stylesheet" href="assets/executive-dashboard.css?v=237">
 <style>#view-kyc-status .kyc-table td.kyc-collection-date{white-space:nowrap!important;word-break:normal!important;overflow-wrap:normal!important;min-width:88px}</style>
 <style id="kyc-compact-cells">
 @media(min-width:768px){
@@ -1060,6 +1060,15 @@ body.app-logged-in #view-login{display:none!important}
                     </aside>
                     <div class="executive-content">
                         <h3 class="sr-only" id="target-title">Target vs Achievement</h3>
+                        <table class="executive-target-summary" aria-label="Monthly target and achievement by metric">
+                            <thead><tr><th scope="col">Metric</th><th scope="col">Target</th><th scope="col">Achievement %</th></tr></thead>
+                            <tbody id="target-metric-summary">
+                                <tr data-metric="cico"><th scope="row">CICO</th><td>—</td><td>—</td></tr>
+                                <tr data-metric="ci"><th scope="row">Cash In</th><td>—</td><td>—</td></tr>
+                                <tr data-metric="islamic"><th scope="row">Islamic CICO</th><td>—</td><td>—</td></tr>
+                                <tr data-metric="five"><th scope="row">5 Lac+</th><td>—</td><td>—</td></tr>
+                            </tbody>
+                        </table>
                         <div class="target-kpis executive-kpis">
                             <div><span>Monthly Target</span><strong id="target-goal">—</strong><small>Selected month</small></div>
                             <div><span>MTD Achievement</span><strong id="target-actual">—</strong><small>Reported cumulative total</small></div>
@@ -6945,7 +6954,7 @@ function isOlderUploadedReport(candidate,current){
 }
 </script>
 
-<script src="performance/executive.js?v=172"></script><script src="performance/targets.js?v=172"></script><script src="performance/analytics.js?v=188"></script><script src="performance/app.js?v=202"></script>
+<script src="performance/executive.js?v=172"></script><script src="performance/targets.js?v=173"></script><script src="performance/analytics.js?v=188"></script><script src="performance/app.js?v=202"></script>
 <style id="dms-login-design-v163">
 body:not(.app-logged-in){background:#f3f6fb}
 body:not(.app-logged-in) #view-login{background:radial-gradient(ellipse at 50% 0%,#e8eefb 0%,transparent 58%),#f3f6fb;padding:32px 20px 80px;min-height:100vh;min-height:100dvh}

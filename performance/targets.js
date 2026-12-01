@@ -100,10 +100,10 @@ function selectScope(data,dss,dso,index){
  const keys=new Set(entries.map(([key])=>key));
  return {targets:Object.fromEntries(entries),history:Object.fromEntries(Object.entries(data.history||{}).map(([date,rows])=>[date,Object.fromEntries(Object.entries(rows||{}).filter(([key])=>keys.has(key)))]))};
 }
-function adminScope(data){
+function adminScope(data, availableTargets=data.targets){
  if(typeof getRoleInfo!=='function'||!['Admin','DSS'].includes(getRoleInfo().role))return data;
  const role=getRoleInfo().role;
- const ds=el('target-filter-dss'),dw=el('target-filter-dso'),all=new Set(Object.keys(data.targets||{})),index=role==='Admin'?dssDsoAssignmentIndex:new Map();
+ const ds=el('target-filter-dss'),dw=el('target-filter-dso'),all=new Set(Object.keys(availableTargets||{})),index=role==='Admin'?dssDsoAssignmentIndex:new Map();
  const names=[...index].filter(([,keys])=>[...keys].some(key=>all.has(key))).map(([name])=>name).sort();
  function options(node,values,label){const old=node.value;node.replaceChildren();for(const value of ['',...values]){const option=document.createElement('option');option.value=value;option.textContent=value||label;node.append(option);}node.value=values.includes(old)?old:'';}
  if(role==='Admin')options(ds,names,'All DSS');else ds.value='';
@@ -111,7 +111,30 @@ function adminScope(data){
  options(dw,keys,'All DSO');
  return selectScope(data,ds.value,dw.value,index);
 }
-async function load(){const month=el('target-month').value;if(!currentUser||!month)return;const token=++revision,user=currentUser,session=appSessionGeneration,metricSelected=el('target-metric').value,signature=[user,session,month,metricSelected,el('target-filter-dss')?.value||'',el('target-filter-dso')?.value||''].join('|');const retained=lastGood===signature;el('target-status').textContent=retained?'Refreshing summary…':'Loading target summary…';if(!retained){g.DmsExecutive?.clear();el('target-chart').replaceChildren();for(const id of ['goal','actual','pct','daily','trend','trend-pct'])el('target-'+id).textContent='—';}try{const idToken=await firebase.auth().currentUser.getIdToken();const metric=el('target-metric').value;let data;for(let attempt=0;attempt<3;attempt++){try{data=await authServerRequest('/targets',{idToken,month,metric});break;}catch(error){const transient=error.name==='AbortError'||error instanceof TypeError||/failed to fetch|network|timeout/i.test(error.message);if(!transient||attempt===2)throw error;if(token!==revision||currentUser!==user||session!==appSessionGeneration)return;el('target-status').textContent='Connection interrupted. Retrying '+(attempt+1)+'/2…';await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));if(token!==revision||currentUser!==user||session!==appSessionGeneration)return;}}if(metric!=='cico'&&data.metric!==metric)throw Error('Deploy Login Worker v147 to enable this metric.');if(token!==revision||user!==currentUser||session!==appSessionGeneration)return;const scoped=adminScope(data);lastGood=[user,session,month,metricSelected,el('target-filter-dss')?.value||'',el('target-filter-dso')?.value||''].join('|');const s=summarize(scoped,month,getDhakaToday());el('target-goal').textContent=s.total?money(s.total):'—';el('target-actual').textContent=s.latest?money(s.latest.amount):'—';el('target-pct').textContent=s.pct===null?'—':s.pct.toFixed(2)+'%';el('target-daily').textContent=s.daily===null?'—':money(s.daily);el('target-trend').textContent=s.trend===null?'—':money(metric==='five'?Math.round(s.trend):s.trend);el('target-trend-pct').textContent=s.trendPct===null?'—':s.trendPct.toFixed(2)+'%';el('target-status').textContent=!s.total?'No target assigned for this month.':!s.latest?'Waiting for a Morning Report covering all targeted DSOs in your scope.':('Achievement through: '+s.latest.date+' · '+s.left+' calendar days remaining');draw(s);g.DmsExecutive?.render(s,scoped,metric);}catch(e){if(token===revision&&user===currentUser&&session===appSessionGeneration){const network=e.name==='AbortError'||e instanceof TypeError||/failed to fetch|network|timeout/i.test(e.message);el('target-status').textContent=(retained?'Showing previous data; refresh failed. ':'')+(network?'Target server-এর সংযোগ পাওয়া যায়নি। কিছুক্ষণ পরে Retry চাপুন। সমস্যা চলতে থাকলে Login Worker / Cloudflare connection পরীক্ষা করতে হবে.':'Target summary unavailable: '+e.message);}}}
+function paintMetricSummary(data,month,today){
+ const rows=el('target-metric-summary')?.rows||[];
+ const dss=el('target-filter-dss')?.value||'',dso=el('target-filter-dso')?.value||'';
+ const index=typeof dssDsoAssignmentIndex==='undefined'?new Map():dssDsoAssignmentIndex;
+ for(const row of rows){
+  const metric=data?.[row.dataset.metric];
+  const summary=metric?summarize(selectScope(metric,dss,dso,index),month,today):null;
+  row.cells[1].textContent=summary?.total?money(summary.total):'—';
+  row.cells[2].textContent=summary?.pct==null?'—':summary.pct.toFixed(2)+'%';
+ }
+}
+async function load(){const month=el('target-month').value;if(!currentUser||!month)return;const token=++revision,user=currentUser,session=appSessionGeneration,metricSelected=el('target-metric').value,signature=[user,session,month,metricSelected,el('target-filter-dss')?.value||'',el('target-filter-dso')?.value||''].join('|');const retained=lastGood===signature;el('target-status').textContent=retained?'Refreshing summary…':'Loading target summary…';if(!retained){paintMetricSummary();g.DmsExecutive?.clear();el('target-chart').replaceChildren();for(const id of ['goal','actual','pct','daily','trend','trend-pct'])el('target-'+id).textContent='—';}try{const idToken=await firebase.auth().currentUser.getIdToken();const metric=metricSelected;
+const otherMetrics=el('target-metric-summary')?.rows?['cico','ci','islamic','five'].filter(key=>key!==metric):[];
+const overview=Promise.allSettled(otherMetrics.map(key=>authServerRequest('/targets',{idToken,month,metric:key})));
+let data;for(let attempt=0;attempt<3;attempt++){try{data=await authServerRequest('/targets',{idToken,month,metric});break;}catch(error){const transient=error.name==='AbortError'||error instanceof TypeError||/failed to fetch|network|timeout/i.test(error.message);if(!transient||attempt===2)throw error;if(token!==revision||currentUser!==user||session!==appSessionGeneration)return;el('target-status').textContent='Connection interrupted. Retrying '+(attempt+1)+'/2…';await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));if(token!==revision||currentUser!==user||session!==appSessionGeneration)return;}}if(metric!=='cico'&&data.metric!==metric)throw Error('Deploy Login Worker v147 to enable this metric.');if(token!==revision||user!==currentUser||session!==appSessionGeneration)return;const results=await overview;
+if(token!==revision||user!==currentUser||session!==appSessionGeneration)return;
+const metrics={[metric]:data};
+results.forEach((result,i)=>{
+ const key=otherMetrics[i];
+ if(result.status==='fulfilled'&&(result.value.metric===key||(key==='cico'&&!result.value.metric)))metrics[key]=result.value;
+});
+const availableTargets=Object.assign({},...Object.values(metrics).map(item=>item.targets));const scoped=adminScope(data,availableTargets);lastGood=[user,session,month,metricSelected,el('target-filter-dss')?.value||'',el('target-filter-dso')?.value||''].join('|');const s=summarize(scoped,month,getDhakaToday());el('target-goal').textContent=s.total?money(s.total):'—';el('target-actual').textContent=s.latest?money(s.latest.amount):'—';el('target-pct').textContent=s.pct===null?'—':s.pct.toFixed(2)+'%';el('target-daily').textContent=s.daily===null?'—':money(s.daily);el('target-trend').textContent=s.trend===null?'—':money(metric==='five'?Math.round(s.trend):s.trend);el('target-trend-pct').textContent=s.trendPct===null?'—':s.trendPct.toFixed(2)+'%';el('target-status').textContent=!s.total?'No target assigned for this month.':!s.latest?'Waiting for a Morning Report covering all targeted DSOs in your scope.':('Achievement through: '+s.latest.date+' · '+s.left+' calendar days remaining');draw(s);g.DmsExecutive?.render(s,scoped,metric);
+paintMetricSummary(metrics,month,getDhakaToday());
+}catch(e){if(token===revision&&user===currentUser&&session===appSessionGeneration){const network=e.name==='AbortError'||e instanceof TypeError||/failed to fetch|network|timeout/i.test(e.message);el('target-status').textContent=(retained?'Showing previous data; refresh failed. ':'')+(network?'Target server-এর সংযোগ পাওয়া যায়নি। কিছুক্ষণ পরে Retry চাপুন। সমস্যা চলতে থাকলে Login Worker / Cloudflare connection পরীক্ষা করতে হবে.':'Target summary unavailable: '+e.message);}}}
 async function privateStore(){
  // Read access is not a capability probe: current Rules allow Admin reads.
  // Actual authorization remains enforced atomically by the database write rules.
@@ -177,7 +200,7 @@ async function upload(){
  finally{busy=false;button.disabled=false;}
 }
 function open(){if(!currentUser)return;el('target-admin-filters').hidden=!['Admin','DSS'].includes(getRoleInfo().role);el('target-dss-filter-wrap').hidden=getRoleInfo().role!=='Admin';if(!el('target-month').value)el('target-month').value=getDhakaToday().slice(0,7);clearInterval(timer);timer=setInterval(()=>{if(el('view-dashboard').classList.contains('active'))load();},60000);load();}
-function close(){targetFileRead=null;g.DmsExecutive?.clear();revision++;lastGood=null;el('target-filter-dss').value='';el('target-filter-dso').value='';el('target-admin-filters').hidden=true;clearInterval(timer);if(el('target-chart')){el('target-chart').replaceChildren();for(const id of ['goal','actual','pct','daily','trend','trend-pct'])el('target-'+id).textContent='—';el('target-status').textContent='';el('target-upload-month').value='';el('target-file').value='';el('target-month').value='';}}
+function close(){paintMetricSummary();targetFileRead=null;g.DmsExecutive?.clear();revision++;lastGood=null;el('target-filter-dss').value='';el('target-filter-dso').value='';el('target-admin-filters').hidden=true;clearInterval(timer);if(el('target-chart')){el('target-chart').replaceChildren();for(const id of ['goal','actual','pct','daily','trend','trend-pct'])el('target-'+id).textContent='—';el('target-status').textContent='';el('target-upload-month').value='';el('target-file').value='';el('target-month').value='';}}
 g.DmsTargets={parse,parseSheets,importWorkbook,achievementMetrics,snapshot,selectScope,morningAsOf,historyUpdates,correctMorningDate,summarize,open,close,load,upload,privateStore};
 })(globalThis);
 
