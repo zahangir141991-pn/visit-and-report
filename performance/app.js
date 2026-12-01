@@ -351,20 +351,21 @@ window.savePerformance=async function(){
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))return alert('Select a valid report month.');
  if(upload.asOf&&upload.asOf.slice(0,7)!==month)return alert('Selected month does not match the report date.');
  if(!confirm('Save the report for '+month+'? This replaces any existing report for that month.'))return;
- const b=el('perf-upload-button');saving=true;b.disabled=true;
+ const b=el('perf-upload-button'),label=b.textContent;saving=true;b.disabled=true;b.textContent='Uploading…';
+ el('perf-upload-status').textContent='Saving report for '+monthName(month)+'…';
  try{
   if(!await anonymousBlocked())throw Error('Secure database access is required before uploading.');
   if(session!==appSessionGeneration||currentUser!==user||getRoleInfo().role!=='Admin')return;
   const uploadedAt=Date.now();
   const report={groups:upload.groups,asOf:upload.asOf,uploadedAt,uploadedBy:user,schema:2};
-  await db.ref().update({
+  await firebaseRestWrite('',JSON.stringify({
    ['monthly_performance/'+month]:report,
-   dms_live_update_signal:{type:'monthly-performance',revision:globalThis.crypto.randomUUID()}
-  });
+   dms_live_update_signal:{type:'monthly-performance',revision:uploadedAt,uploadId:globalThis.crypto.randomUUID()}
+  }),'PATCH',null,20000);
   if(session!==appSessionGeneration||currentUser!==user||pending!==upload)return;
   pending=null;el('perf-upload-status').textContent='Report saved.';
  }catch(e){if(session===appSessionGeneration&&currentUser===user&&pending===upload)el('perf-upload-status').textContent='Upload failed: '+e.message;}
- finally{saving=false;b.disabled=!pending||!currentUser||getRoleInfo().role!=='Admin';}
+ finally{saving=false;b.textContent=label;b.disabled=!pending||!currentUser||getRoleInfo().role!=='Admin';}
 };
 window.renderPerformance=render;window.closePerformance=function(){token++;previewToken++;stopPerformanceSync();reportState='idle';reportError='';scopedDsos=null;serverNames=null;months={};pending=null;previewSheets=[];el('perf-upload-file').value='';el('perf-upload-month').value='';el('perf-upload-status').textContent='';el('perf-sheet').innerHTML='';el('perf-sheet-wrap').hidden=true;el('perf-upload-button').disabled=true;};
 })();
