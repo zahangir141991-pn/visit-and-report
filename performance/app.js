@@ -50,6 +50,18 @@ const percent=value=>value==null?'—':(value>=0?'+':'')+value.toFixed(2)+'%';
 function render(){
  if(!currentUser)return;
  dssMap=serverNames||A.masterDssMap(uddoktaDB);
+ if(!serverNames){
+  const assignments=new Map();
+  for(const [dss,wallets] of dssDsoAssignmentIndex){
+   for(const value of wallets){
+    const wallet=A.wallet(value);
+    if(!wallet)continue;
+    const previous=assignments.get(wallet);
+    assignments.set(wallet,previous&&previous!==dss?'Multiple DSS — check Uddokta Information':dss);
+   }
+  }
+  for(const [wallet,dss] of assignments)if(!dssMap.has(wallet))dssMap.set(wallet,dss);
+ }
  const {days,mode}=controls();
  const month=days[0],priorDays=A.periodMonths(A.previousMonth(month),mode);
  const uploaded=days.filter(day=>!!months[day]);
