@@ -119,9 +119,65 @@ async function privateStore(){
  const auth=typeof firebase!=='undefined'&&typeof firebase.auth==='function'?firebase.auth():null;
  return auth?.currentUser?.uid==='dms_admin';
 }
-async function upload(){if(busy||getRoleInfo().role!=='Admin')return;const month=el('target-upload-month').value,file=el('target-file').files[0],user=currentUser; const status=el('target-upload-status');status.textContent='';if(!file||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))return void(status.textContent='মাস ও Excel ফাইল নির্বাচন করুন।');busy=true;el('target-save').disabled=true;try{await ensureXlsxSdk();const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});const {targets,metrics}=importWorkbook(wb.SheetNames.map(name=>({rows:XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:'',blankrows:true,raw:false})})));if(currentUser!==user||getRoleInfo().role!=='Admin')return;if(!confirm('Save '+Object.keys(targets).length+' DSO targets for '+month+'? This replaces targets for this month only.'))return;if(!await privateStore())throw Error('Sign in again as Admin before uploading targets.');if(currentUser!==user)return;const updates={targets};for(const metric of ['ci','co','islamic','five'])updates['metrics/'+metric+'/targets']=metrics[metric]||null;await firebaseRestWrite('dms_target_tracking/'+month,JSON.stringify(updates),'PATCH');el('target-file').value='';el('target-month').value=month;status.textContent='Monthly targets saved for '+month+'.';}catch(e){status.textContent=e.message;}finally{busy=false;el('target-save').disabled=false;}}
+let targetFileRead=null;
+function startTargetFileRead(file){
+ const read={file,bytes:Promise.resolve().then(()=>file.arrayBuffer()).then(
+  bytes=>({bytes}),
+  ()=>({error:'Excel ফাইলটি পড়া যায়নি। ফাইলটি Downloads ফোল্ডারে সেভ করে Choose File থেকে আবার নির্বাচন করুন।'})
+ )};
+ targetFileRead=read;
+ return read;
+}
+const targetFileInput=typeof document==='undefined'?null:el('target-file');
+targetFileInput?.addEventListener?.('change',()=>{
+ const file=targetFileInput.files[0];
+ const status=el('target-upload-status');
+ targetFileRead=null;
+ if(!file){status.textContent='';return;}
+ const read=startTargetFileRead(file);
+ status.textContent='Excel ফাইল পড়া হচ্ছে…';
+ void read.bytes.then(result=>{
+  if(targetFileRead!==read||targetFileInput.files[0]!==file)return;
+  if(result.error){targetFileInput.value='';targetFileRead=null;}
+  status.textContent=result.error||'Excel ফাইল প্রস্তুত। Upload Monthly Target চাপুন।';
+ });
+});
+async function upload(){
+ if(busy||getRoleInfo().role!=='Admin')return;
+ const month=el('target-upload-month').value,input=el('target-file'),file=input.files[0];
+ const user=currentUser,session=appSessionGeneration,status=el('target-upload-status'),button=el('target-save');
+ if(!file||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)){
+  status.textContent='মাস ও Excel ফাইল নির্বাচন করুন।';return;
+ }
+ const current=()=>session===appSessionGeneration&&user===currentUser&&getRoleInfo().role==='Admin';
+ const read=targetFileRead?.file===file?targetFileRead:startTargetFileRead(file);
+ busy=true;button.disabled=true;
+ try{
+  const result=await read.bytes;
+  if(!current())return;
+  if(result.error){
+   if(input.files[0]===file){input.value='';targetFileRead=null;}
+   throw Error(result.error);
+  }
+  await ensureXlsxSdk();
+  if(!current()||input.files[0]!==file)return;
+  const wb=XLSX.read(result.bytes,{type:'array'});
+  const {targets,metrics}=importWorkbook(wb.SheetNames.map(name=>({rows:XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:'',blankrows:true,raw:false})})));
+  if(!confirm('Save '+Object.keys(targets).length+' DSO targets for '+month+'? This replaces targets for this month only.'))return;
+  if(!await privateStore())throw Error('Sign in again as Admin before uploading targets.');
+  if(!current()||input.files[0]!==file)return;
+  const updates={targets};
+  for(const metric of ['ci','co','islamic','five'])updates['metrics/'+metric+'/targets']=metrics[metric]||null;
+  status.textContent='Monthly targets সেভ হচ্ছে…';
+  await firebaseRestWrite('dms_target_tracking/'+month,JSON.stringify(updates),'PATCH');
+  if(!current()||input.files[0]!==file)return;
+  input.value='';targetFileRead=null;el('target-month').value=month;
+  status.textContent='Monthly targets saved for '+month+'.';
+ }catch(e){if(current()&&(!input.files[0]||input.files[0]===file))status.textContent=e.message;}
+ finally{busy=false;button.disabled=false;}
+}
 function open(){if(!currentUser)return;el('target-admin-filters').hidden=!['Admin','DSS'].includes(getRoleInfo().role);el('target-dss-filter-wrap').hidden=getRoleInfo().role!=='Admin';if(!el('target-month').value)el('target-month').value=getDhakaToday().slice(0,7);clearInterval(timer);timer=setInterval(()=>{if(el('view-dashboard').classList.contains('active'))load();},60000);load();}
-function close(){g.DmsExecutive?.clear();revision++;lastGood=null;el('target-filter-dss').value='';el('target-filter-dso').value='';el('target-admin-filters').hidden=true;clearInterval(timer);if(el('target-chart')){el('target-chart').replaceChildren();for(const id of ['goal','actual','pct','daily','trend','trend-pct'])el('target-'+id).textContent='—';el('target-status').textContent='';el('target-upload-month').value='';el('target-file').value='';el('target-month').value='';}}
+function close(){targetFileRead=null;g.DmsExecutive?.clear();revision++;lastGood=null;el('target-filter-dss').value='';el('target-filter-dso').value='';el('target-admin-filters').hidden=true;clearInterval(timer);if(el('target-chart')){el('target-chart').replaceChildren();for(const id of ['goal','actual','pct','daily','trend','trend-pct'])el('target-'+id).textContent='—';el('target-status').textContent='';el('target-upload-month').value='';el('target-file').value='';el('target-month').value='';}}
 g.DmsTargets={parse,parseSheets,importWorkbook,achievementMetrics,snapshot,selectScope,morningAsOf,historyUpdates,correctMorningDate,summarize,open,close,load,upload,privateStore};
 })(globalThis);
 
