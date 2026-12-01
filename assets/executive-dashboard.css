@@ -86,7 +86,7 @@
   text-align: left;
 }
 #view-dashboard .executive-target-summary :is(th, td):not(:first-child) {
-  text-align: center;
+  text-align: right;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
