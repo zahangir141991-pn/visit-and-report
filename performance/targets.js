@@ -9,7 +9,7 @@ const header=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[^a-z\u09
 const dsoHeaders=new Set(['dso','dsowallet','dsoid','dsonumber','dsono','dsowalletnumber','dsowalletno','ডিএসও','ডিএসওনম্বর']);
 const targetHeaders=new Set(['target','monthlytarget','txntarget','monthlytxntarget','targetamount','monthlytargetamount','transactiontarget','monthlytransactiontarget','targetbdt','monthlytargetbdt','টার্গেট','মাসিকটার্গেট','লক্ষ্যমাত্রা','মাসিকলক্ষ্যমাত্রা']);
 const phaseHeader=v=>{const raw=String(v??'').normalize('NFKC');if(/%|percent/i.test(raw))return '';const h=raw.toLowerCase().replace(/[^a-z0-9]/g,'');return /^(?:monthly)?(?:txn|transaction)?(?:target(?:amount)?(?:for)?)?(?:phase|part)0*([1-9][0-9]*)(?:target(?:amount)?|amount|bdt)?$/.exec(h)?.[1]||'';};
-const totalHeaders=new Set(['monthlytarget','monthlytargetamount','monthlytargetbdt','monthlytxntarget','monthlytransactiontarget','totalmonthlytarget','totaltarget','totaltargetamount','dsowisecicotarget','মাসিকটার্গেট','মাসিকলক্ষ্যমাত্রা']);
+const totalHeaders=new Set(['monthlytarget','monthlytargetamount','monthlytargetbdt','monthlytxntarget','monthlytransactiontarget','totalmonthlytarget','totaltarget','totaltargetamount','dsowisecicotarget','cico','মাসিকটার্গেট','মাসিকলক্ষ্যমাত্রা']);
 function columns(rows){return rows.slice(0,50).flatMap((row,index)=>{const h=row.map(header),d=h.flatMap((v,i)=>dsoHeaders.has(v)?[i]:[]),totals=h.flatMap((v,i)=>totalHeaders.has(v)?[i]:[]),t=totals.length?totals:h.flatMap((v,i)=>targetHeaders.has(v)?[i]:[]),phases=row.flatMap((v,i)=>phaseHeader(v)?[{i,key:phaseHeader(v)}]:[]),phase=row.flatMap((v,i)=>/^(?:phase|part|target[ _-]*phase)$/i.test(String(v??'').trim())?[i]:[]);return d.length&&(t.length||phases.length)?[{index,d,t,phases,phase:totals.length?[]:phase}]:[];})[0];}
 function parse(rows){
  const c=columns(rows);if(!c)throw Error('DSO এবং Target Amount বা Phase Target কলাম পাওয়া যায়নি।');
@@ -25,14 +25,14 @@ function parse(rows){
  });if(!Object.keys(out).length||Object.values(out).some(v=>!Number.isFinite(v)||v<=0))throw Error('প্রতি DSO-এর মোট Target শূন্যের বেশি হতে হবে।');return out;
 }
 function parseSheets(sheets){const candidates=sheets.filter(sheet=>columns(sheet.rows));if(!candidates.length)return parse([]);if(candidates.length>1)throw Error('একাধিক শিটে DSO ও Target আছে। আপলোডের জন্য শুধু একটি Target শিট রাখুন।');return parse(candidates[0].rows);}
-const workbookMetrics={ci:'dsowisecitarget',co:'dsowisecotarget',cico:'dsowisecicotarget',islamic:'nagadislamiccicotarget',five:'lactarget'};
+const workbookMetrics={ci:['dsowisecitarget','cashin'],co:['dsowisecotarget','cashout'],islamic:['nagadislamiccicotarget','islamiccico'],five:['lactarget','lacuddoktacount']};
 function importWorkbook(sheets){
  const targets=parseSheets(sheets);
  const sheet=sheets.find(sheet=>columns(sheet.rows)),c=columns(sheet.rows),headers=sheet.rows[c.index].map(header),metrics={};
- if(!headers.includes(workbookMetrics.cico))return {targets,metrics};
- for(const [metric,name] of Object.entries(workbookMetrics)){
-  if(metric==='cico')continue;
-  const indices=headers.flatMap((h,i)=>h===name?[i]:[]);if(!indices.length)continue;if(indices.length!==1)throw Error('Duplicate '+name+' column.');
+ if(!['dsowisecicotarget','cico'].some(name=>headers.includes(name)))return {targets,metrics};
+ for(const [metric,names] of Object.entries(workbookMetrics)){
+  const indices=headers.flatMap((h,i)=>names.includes(h)?[i]:[]);if(!indices.length)continue;if(indices.length!==1)throw Error('Duplicate '+metric+' target column.');
+  const name=sheet.rows[c.index][indices[0]];
   const values={};
   for(const [i,row] of sheet.rows.slice(c.index+1).entries()){
    const d=wallet(row[c.d[0]]);if(!d||!Object.hasOwn(targets,d))continue;
