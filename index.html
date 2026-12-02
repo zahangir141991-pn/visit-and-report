@@ -2,7 +2,7 @@
 <html lang="bn">
 <head>
     <meta charset="UTF-8">
-    <meta name="dms-app-version" content="2026-12-01-performance-print-v263">
+    <meta name="dms-app-version" content="2026-12-02-active-agent-v264">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -1761,7 +1761,7 @@ body.app-logged-in #view-login{display:none!important}
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-12-01-performance-print-v263';
+        const APP_CACHE_VERSION = '2026-12-02-active-agent-v264';
         const APP_RELEASED_AT = 1796136370954;
         // Remove old automatic-reload parameters without reloading the page.
         try {
@@ -5765,7 +5765,7 @@ function startMorningReportRealtime(){
             if(data&&Array.isArray(data.headers)&&Array.isArray(data.rows)){
                 applyMorningReportData(data,'live cloud');
             }else{
-                fullMorningReport=null;currentMorningReport={headers:[],rows:[]};try{privateDataStorage.removeItem('morning_report_current');}catch(_){}populateMorningFilters();renderMorningReport();
+                fullMorningReport=null;currentMorningReport={headers:[],rows:[]};try{privateDataStorage.removeItem('morning_report_current');}catch(_){}populateMorningFilters();renderMorningReport();renderAfternoonReport();
                 setMorningStatus('morning-report-status','No Morning Excel file was found.','error');
             }
         }).catch(e=>setMorningStatus('morning-report-status','Morning data load failed: '+e.message,'error'));
@@ -6005,7 +6005,7 @@ function visibleMorningAgentKeys(data){
     if(map.agent<0)return new Set();
     const keys=new Set();
     source.rows.forEach(row=>{
-        if(!Array.isArray(row)||!canSeeMorningRow(row,source.headers))return;
+        if(!Array.isArray(row)||!morningRowIsActive(row,map)||!canSeeMorningRow(row,source.headers))return;
         const key=reportAgentKey(row[map.agent]);if(key)keys.add(key);
     });
     return keys;
@@ -6177,7 +6177,8 @@ function renderAfternoonReport(){
     const typeIndex=morningAgentTypeIndex();
     const isZeroB2BRow=r=>isZeroB2B(r,map.totalTxn,map.b2bs,map.b2br);
     const getType=r=>typeIndex.get(reportAgentKey(map.agent>=0?r[map.agent]:''))||{key:'unknown',label:'Not found in Morning'};
-    let filtered=rows.filter(r=>canSeeAfternoonRow(r,headers,role,map));if(dss&&map.dso>=0){const allowed=getAssignedDsoWalletsForDss(dss);filtered=filtered.filter(r=>allowed.has(normalizeScopeWallet(r[map.dso])));}if(dso&&map.dso>=0)filtered=filtered.filter(r=>normalizeScopeWallet(r[map.dso])===dso);
+    const activeAgents=visibleMorningAgentKeys(currentMorningReport);
+    let filtered=filterAfternoonRowsByMorning(rows,headers,activeAgents).filter(r=>canSeeAfternoonRow(r,headers,role,map));if(dss&&map.dso>=0){const allowed=getAssignedDsoWalletsForDss(dss);filtered=filtered.filter(r=>allowed.has(normalizeScopeWallet(r[map.dso])));}if(dso&&map.dso>=0)filtered=filtered.filter(r=>normalizeScopeWallet(r[map.dso])===dso);
     if(type==='zero-b2b')filtered=filtered.filter(isZeroB2BRow);
     if(type==='cash-in'||type==='cash-out')filtered=filtered.filter(r=>getType(r).key===type);
     if(q)filtered=filtered.filter(r=>[map.agent>=0?r[map.agent]:'',map.agentName>=0?r[map.agentName]:''].some(v=>String(v).toLowerCase().includes(q)));
