@@ -2,7 +2,7 @@
 <html lang="bn">
 <head>
     <meta charset="UTF-8">
-    <meta name="dms-app-version" content="2026-12-02-active-agent-v264">
+    <meta name="dms-app-version" content="2026-12-02-kyc-card-counts-v265">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -1761,7 +1761,7 @@ body.app-logged-in #view-login{display:none!important}
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-12-02-active-agent-v264';
+        const APP_CACHE_VERSION = '2026-12-02-kyc-card-counts-v265';
         const APP_RELEASED_AT = 1796136370954;
         // Remove old automatic-reload parameters without reloading the page.
         try {
@@ -6526,9 +6526,9 @@ async function downloadKycExcel(button){
 function getKycSummaryCards(rows){
     const states=rows.map(r=>normalizeKycStatus(r.status));
     const count=status=>states.filter(x=>x===status).length;
-    const adminReceived=count('Admin Receive'),mailSent=count('Mail Send'),active=count('Active'),rejection=count('Rejection');
-    const totalAdminReceived=adminReceived+mailSent+active+rejection;
-    return [['Total Collection',rows.length],['Total Admin Received',totalAdminReceived],['Admin Received Pending',rows.length-totalAdminReceived],['Admin In Hand',adminReceived],['Mail Send',mailSent],['Active',active],['Active Pending',totalAdminReceived-active],['Rejection',rejection]];
+    const adminReceived=count('Admin Receive'),mailSent=count('Mail Send'),inPortal=count('In Portal'),active=count('Active'),rejection=count('Rejection');
+    const totalAdminReceived=adminReceived+mailSent+inPortal+active+rejection;
+    return [['Total Collection',rows.length],['Total Admin Received',totalAdminReceived],['Admin Received Pending',rows.length-totalAdminReceived],['Admin In Hand',adminReceived],['Mail Send',mailSent],['In Portal',inPortal],['Active',active],['Active Pending',totalAdminReceived-active],['Rejection',rejection]];
 }
 function renderKycStatus(){
     const body=document.getElementById('kyc-status-body');if(!body)return;setupReportFilters('kyc');
@@ -6537,7 +6537,6 @@ function renderKycStatus(){
     let rows=getFilteredKycRows();
     const cards=getKycSummaryCards(rows);
     document.getElementById('kyc-summary').innerHTML=cards.map(([label,count])=>'<div class="card"><span>'+label+'</span><b>'+count+'</b></div>').join('');
-    if(status)rows=rows.filter(r=>normalizeKycStatus(r.status)===status);
     const signature=[date,month,status,q,dss,dso,dm,kycStatusPageSize].join('|');if(signature!==kycFilterSignature){kycStatusPage=1;kycFilterSignature=signature;}
     const pages=Math.max(1,Math.ceil(rows.length/kycStatusPageSize));kycStatusPage=Math.min(kycStatusPage,pages);
     document.getElementById('kyc-page-controls').innerHTML='<label>Rows <select aria-label="KYC rows per page" onchange="kycStatusPageSize=Number(this.value);kycStatusPage=1;renderKycStatus()">'+[25,50,100].map(n=>'<option value="'+n+'"'+(n===kycStatusPageSize?' selected':'')+'>'+n+'</option>').join('')+'</select></label><button type="button" class="btn btn-sm btn-sec" '+(kycStatusPage===1?'disabled':'')+' onclick="kycStatusPage--;renderKycStatus()">Previous</button><span>'+kycStatusPage+' / '+pages+' · '+rows.length+' records</span><button type="button" class="btn btn-sm btn-sec" '+(kycStatusPage===pages?'disabled':'')+' onclick="kycStatusPage++;renderKycStatus()">Next</button>';
