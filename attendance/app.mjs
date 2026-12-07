@@ -1,4 +1,4 @@
-import * as C from './core.mjs?v=134';
+import * as C from './core.mjs?v=135';
 import {workbook} from './excel.mjs?v=107';
 const $=id=>document.getElementById(id),E=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const paths={dashboard:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',employees:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M22 21v-2a4 4 0 0 0-3-3.87',reports:'M4 20h16M7 16V9M12 16V4M17 16v-5',leave:'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2',devices:'M5 3h14v18H5zM9 7h6M9 11h6M10 17h4',activity:'M3 12h4l3-7 4 14 3-7h4',settings:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v3M12 19v3M2 12h3M19 12h3',clock:'M12 8v4l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',check:'m5 12 4 4L19 6',arrow:'M5 12h14m-5-5 5 5-5 5'};
