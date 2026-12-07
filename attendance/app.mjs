@@ -11,7 +11,7 @@ const tag=(text,type='')=>'<span class="tag '+type+'">'+E(text)+'</span>';
 const button=(label,action,extra='',cls='secondary small')=>'<button type="button" class="'+cls+'" data-action="'+action+'" '+extra+'>'+label+'</button>';
 const stamp=value=>{const d=new Date(value);return Number.isFinite(+d)?new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Dhaka',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:false}).format(d):'—'};
 const displayDate=value=>C.validDate(value)?new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',day:'2-digit',month:'short',year:'numeric'}).format(new Date(value+'T00:00:00Z')):E(value||'—');
-const person=(name,subtitle='')=>'<div class="person"><span class="avatar">'+E(String(name||'?').slice(0,1).toUpperCase())+'</span><span><strong>'+E(name)+'</strong><small>'+E(subtitle)+'</small></span></div>';
+const person=(name,subtitle='')=>'<div class="person"><span><strong>'+E(name)+'</strong><small>'+E(subtitle)+'</small></span></div>';
 const heading=(label,title,description,actions='')=>'<div class="page-header"><div><span class="eyebrow">'+label+'</span><h1>'+title+'</h1>'+(description?'<p>'+description+'</p>':'')+'</div><div class="toolbar">'+actions+'</div></div>';
 const metric=(title,value,detail,style='',symbol='clock')=>'<article class="metric '+style+'"><div class="metric-top"><span>'+title+'</span><span class="metric-icon">'+icon(symbol)+'</span></div><b>'+E(value)+'</b><small>'+E(detail)+'</small></article>';
 const options=(values,current,all)=> (all!==undefined?'<option value="">'+all+'</option>':'')+values.map(v=>{const [value,label]=Array.isArray(v)?v:[v,v];return '<option value="'+E(value)+'" '+(String(value)===String(current)?'selected':'')+'>'+E(label)+'</option>'}).join('');
