@@ -2,7 +2,7 @@
 <html lang="bn">
 <head>
     <meta charset="UTF-8">
-    <meta name="dms-app-version" content="2026-12-02-kyc-card-counts-v265">
+    <meta name="dms-app-version" content="2026-12-09-morning-cash-v266">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -1761,7 +1761,7 @@ body.app-logged-in #view-login{display:none!important}
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-12-02-kyc-card-counts-v265';
+        const APP_CACHE_VERSION = '2026-12-09-morning-cash-v266';
         const APP_RELEASED_AT = 1796136370954;
         // Remove old automatic-reload parameters without reloading the page.
         try {
@@ -5471,6 +5471,8 @@ function morningColumnMap(headers){
         islamicCico: morningHeaderIndex(headers,['MTD Islamic CICO','Islamic CICO','MTD Islamic Cico','Islamic Cash In Cash Out']),
         ltdTxn: morningHeaderIndex(headers,['LTD_TXN','LTD Txn','LTD Transaction','LTD TXN Count','LTD Transaction Count']),
         lastDayTxn: morningHeaderIndex(headers,['LAST_DAY_TXN','Last Day Txn','Last Day Transaction']),
+        lastDayCashIn: morningHeaderIndex(headers,['LAST_DAY_CASH_IN','Last Day CI','Last Day Cash In Amount','Last Day CI Amt']),
+        lastDayCashOut: morningHeaderIndex(headers,['LAST_DAY_CASH_OUT','Last Day CO','Last Day Cash Out Amount','Last Day CO Amt']),
         lastDayB2bs: morningHeaderIndex(headers,['LAST_DAY_B2BS','LAST_DAY_B2BS_AMT','LAST_DAY_B2BS_AMOUNT','LAST_DAY_B2B_SEND']),
         lastDayB2br: morningHeaderIndex(headers,['LAST_DAY_B2BR','LAST_DAY_B2BR_AMT','LAST_DAY_B2BR_AMOUNT','LAST_DAY_B2B_RECEIVE']),
         mtdB2bs: morningHeaderIndex(headers,['MTD_B2BS','MTD_B2BS_AMT','MTD_B2BS_AMOUNT','MTD_B2B_SEND']),
@@ -5960,7 +5962,9 @@ function renderMorningReport(){
         {title:'LAST_DAY_B2BS',key:'lastDayB2bs',number:true,value:r=>map.lastDayB2bs>=0?formatMorningNumber(parseMorningNumber(r[map.lastDayB2bs])):'—'},
         {title:'MTD_TXN',key:'mtdTxn',number:true,value:r=>map.mtdTxn>=0?formatMorningNumber(parseMorningNumber(r[map.mtdTxn])):''},
         {title:'MTD ISLAMIC CICO',key:'islamicCico',number:true,value:r=>map.islamicCico>=0?formatMorningNumber(parseMorningNumber(r[map.islamicCico])):''},
-        {title:'LAST_DAY_TXN',key:'lastDayTxn',number:true,value:r=>map.lastDayTxn>=0?formatMorningNumber(parseMorningNumber(r[map.lastDayTxn])):''}
+        {title:'LAST_DAY_TXN',key:'lastDayTxn',number:true,value:r=>map.lastDayTxn>=0?formatMorningNumber(parseMorningNumber(r[map.lastDayTxn])):''},
+        {title:'LAST_DAY_CASH_IN',key:'lastDayCashIn',number:true,value:r=>map.lastDayCashIn>=0?formatMorningNumber(parseMorningNumber(r[map.lastDayCashIn])):''},
+        {title:'LAST_DAY_CASH_OUT',key:'lastDayCashOut',number:true,value:r=>map.lastDayCashOut>=0?formatMorningNumber(parseMorningNumber(r[map.lastDayCashOut])):''}
     ];
     filtered=applyReportTableUi('morning',filtered,reportCols,isMorningZero,r=>parseMorningNumber(r[zeroPeriod==='mtd'?map.mtdTxn:map.lastDayTxn]));
     const table=document.getElementById('morning-report-table');if(table){table.style.setProperty('--agent-left',showWallet?'var(--dso-width)':'0px');table.style.setProperty('--name-left',showWallet?'calc(var(--dso-width) + var(--agent-width))':'var(--agent-width)');}
