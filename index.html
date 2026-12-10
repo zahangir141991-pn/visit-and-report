@@ -15,7 +15,7 @@
         html[data-dms-restoring] body:not(.app-logged-in) #view-login{display:none!important;visibility:hidden!important}
         html[data-dms-restoring] body:not(.app-logged-in) #dms-session-loading{display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:1rem;text-align:center;color:inherit}
     </style>
-    <meta name="dms-app-version" content="2026-12-10-passkey-password-v272">
+    <meta name="dms-app-version" content="2026-12-10-fingerprint-glass-v273">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -1788,7 +1788,7 @@ body.app-logged-in #view-login{display:none!important}
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-12-10-passkey-password-v272';
+        const APP_CACHE_VERSION = '2026-12-10-fingerprint-glass-v273';
         const APP_RELEASED_AT = 1796136370954;
         // Remove old automatic-reload parameters without reloading the page.
         try {
@@ -7162,9 +7162,20 @@ body:not(.app-logged-in) #view-login{background:radial-gradient(ellipse at 50% 0
 #view-login #login-button:active:not(:disabled){background:#102b51}
 #view-login .dms-password-actions{display:flex;align-items:center;gap:10px;min-width:0}
 #view-login .dms-password-actions .dms-signin-field{flex:1;min-width:0}
-#view-login #dms-passkey-login{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;margin:0;padding:0;border:0;border-radius:10px;background:#285ca5;color:#fff;touch-action:manipulation}
+#view-login #dms-passkey-login{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;margin:0;padding:0;border-radius:10px;touch-action:manipulation}
 #view-login #dms-passkey-login[hidden]{display:none!important}
-#view-login #dms-passkey-login:hover:not(:disabled){background:#1e437b}
+#view-login .dms-password-actions #dms-passkey-login{
+ background:linear-gradient(145deg,rgba(255,255,255,.34),rgba(255,255,255,.05))!important;
+ border:1px solid rgba(145,168,197,.35)!important;
+ color:#183d73!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 3px 9px rgba(30,67,123,.08)!important;
+ -webkit-backdrop-filter:blur(14px);
+ backdrop-filter:blur(14px);
+}
+#view-login .dms-password-actions #dms-passkey-login:hover:not(:disabled),
+#view-login .dms-password-actions #dms-passkey-login:active:not(:disabled){
+ background:linear-gradient(145deg,rgba(255,255,255,.48),rgba(255,255,255,.12))!important;
+}
 #view-login #dms-passkey-login:focus-visible{outline:2px solid #2455bf;outline-offset:3px}
 #view-login #dms-passkey-login:disabled{opacity:.65;cursor:wait}
 #view-login #login-alert{font-size:12px;line-height:1.5;margin-bottom:18px}
