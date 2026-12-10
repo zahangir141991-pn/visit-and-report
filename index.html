@@ -15,7 +15,7 @@
         html[data-dms-restoring] body:not(.app-logged-in) #view-login{display:none!important;visibility:hidden!important}
         html[data-dms-restoring] body:not(.app-logged-in) #dms-session-loading{display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:1rem;text-align:center;color:inherit}
     </style>
-    <meta name="dms-app-version" content="2026-12-11-passkey-load-v283">
+    <meta name="dms-app-version" content="2026-12-11-passkey-dashboard-v284">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -1788,7 +1788,7 @@ body.app-logged-in #view-login{display:none!important}
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-12-11-passkey-load-v283';
+        const APP_CACHE_VERSION = '2026-12-11-passkey-dashboard-v284';
         const APP_RELEASED_AT = 1796136370954;
         // Remove old automatic-reload parameters without reloading the page.
         try {
@@ -2119,7 +2119,7 @@ body.app-logged-in #view-login{display:none!important}
                 userAgent:String(navigator.userAgent||'').slice(0,220)
             }));
         }
-        async function establishDmsFirebaseSession(user,verification){
+        async function establishDmsFirebaseSession(user,verification,{waitForDatabase=true}={}){
             const [result]=await Promise.all([
                 verification,
                 (async () => {
@@ -2131,7 +2131,7 @@ body.app-logged-in #view-login{display:none!important}
             if(result.userId!==user||typeof result.token!=='string'||!result.token)throw Error('Login identity verification failed');
             const [verified, services] = await Promise.allSettled([
                 firebase.auth().signInWithCustomToken(result.token),
-                ensureFirebaseSdk()
+                waitForDatabase ? ensureFirebaseSdk() : undefined
             ]);
             if (verified.status === 'rejected') throw verified.reason;
             if (services.status === 'rejected') {
@@ -2727,7 +2727,7 @@ body.app-logged-in #view-login{display:none!important}
                 const result=await establishDmsFirebaseSession(user,authServerRequest('/passkey/login/finish',{
                     userId:user,response,deviceId:getDeviceId(),deviceLabel:getDeviceLabel(),
                     userAgent:String(navigator.userAgent||'').slice(0,220)
-                }));
+                }),{waitForDatabase:false});
                 enterDmsSession(user,result.forceChange===true,result.loginAudit||null);
             }catch(error){
                 showLoginAlert(error.name==='NotAllowedError'?'Passkey সাইন-ইন বাতিল হয়েছে।':error.message,'error');
@@ -5458,7 +5458,11 @@ let firebaseListenersStarted = false;
 
             bindVisitFormCompletionListeners();
 
-            const warmLoginSdk = () => { if (!currentUser) ensureFirebaseSdk().catch(() => {}); };
+            const warmLoginSdk = () => {
+                if (currentUser) return;
+                ensureFirebaseSdk().catch(() => {});
+                if (supportsDmsPasskeys()) import('./assets/dms-passkey-browser.mjs').catch(() => {});
+            };
             loginView?.addEventListener('focusin', warmLoginSdk, {once:true});
             if ('requestIdleCallback' in window) requestIdleCallback(warmLoginSdk, {timeout: 1200});
             else setTimeout(warmLoginSdk, 800);
