@@ -15,7 +15,7 @@
         html[data-dms-restoring] body:not(.app-logged-in) #view-login{display:none!important;visibility:hidden!important}
         html[data-dms-restoring] body:not(.app-logged-in) #dms-session-loading{display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:1rem;text-align:center;color:inherit}
     </style>
-    <meta name="dms-app-version" content="2026-12-10-glass-login-v274">
+    <meta name="dms-app-version" content="2026-12-10-fingerprint-login-v275">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -985,16 +985,16 @@ body:has(#view-kyc-status.active) #app-copyright,body:has(#view-kyc-status.activ
       </div>
       <div class="form-group">
         <label for="login-pass">Password</label>
-        <div class="dms-password-actions">
-          <div class="dms-signin-field"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg><input type="password" id="login-pass" autocomplete="current-password" enterkeyhint="go" placeholder="Password"></div>
-          <button type="button" class="btn" id="dms-passkey-login" onclick="signInWithDmsPasskey(event)" aria-label="Fingerprint / Passkey দিয়ে Sign in" title="Fingerprint / Passkey" hidden>
-            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3.5 7.5a10 10 0 0 1 17 0M2.5 12a9.5 9.5 0 0 1 19 0M5 16c.4-1.3.5-2.7.5-4a6.5 6.5 0 0 1 13 0c0 1.5.5 2.5 2 3M7 20c1.2-2.2 1.5-5.3 1.5-8a3.5 3.5 0 0 1 7 0c0 3 1.3 5 4 6M10 22c1.2-2.7 2-5.7 2-10m1 5c.6 2 1.9 3.5 3.7 4.5"/>
-            </svg>
-          </button>
-        </div>
+        <div class="dms-signin-field"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg><input type="password" id="login-pass" autocomplete="current-password" enterkeyhint="go" placeholder="Password"></div>
       </div>
-        <button type="button" class="btn" id="login-button" onclick="login(true,event)"><span id="login-button-label">Login</span><span class="dms-door-icon" aria-hidden="true"><span></span></span></button>
+      <div class="dms-login-actions">
+        <button type="button" class="btn" id="login-button" onclick="login(true,event)"><span id="login-button-label">Login</span></button>
+        <button type="button" class="btn" id="dms-passkey-login" onclick="signInWithDmsPasskey(event)" aria-label="Fingerprint / Passkey দিয়ে Login" title="Fingerprint / Passkey" hidden>
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3.5 7.5a10 10 0 0 1 17 0M2.5 12a9.5 9.5 0 0 1 19 0M5 16c.4-1.3.5-2.7.5-4a6.5 6.5 0 0 1 13 0c0 1.5.5 2.5 2 3M7 20c1.2-2.2 1.5-5.3 1.5-8a3.5 3.5 0 0 1 7 0c0 3 1.3 5 4 6M10 22c1.2-2.7 2-5.7 2-10m1 5c.6 2 1.9 3.5 3.7 4.5"/>
+          </svg>
+        </button>
+      </div>
     </form>
   </div>
 </div>
@@ -1788,7 +1788,7 @@ body.app-logged-in #view-login{display:none!important}
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-12-10-glass-login-v274';
+        const APP_CACHE_VERSION = '2026-12-10-fingerprint-login-v275';
         const APP_RELEASED_AT = 1796136370954;
         // Remove old automatic-reload parameters without reloading the page.
         try {
@@ -7157,7 +7157,7 @@ body:not(.app-logged-in) #view-login{background:radial-gradient(ellipse at 50% 0
 #view-login .dms-password-toggle svg{position:static;inset:auto;transform:none;width:19px;height:19px;pointer-events:none}
 #view-login .dms-eye-slash{display:none}
 #view-login .dms-password-toggle[aria-pressed="true"] .dms-eye-slash{display:block}
-#view-login #login-button{height:46px;min-height:46px;margin:22px 0 0;padding:0 16px;border-radius:10px;background:#1e437b;box-shadow:0 4px 10px rgba(30,67,123,.12);font-size:14px;font-weight:650;letter-spacing:.01em;transition:background .15s,box-shadow .15s}
+#view-login #login-button{height:46px;min-height:46px;flex:1;min-width:0;width:auto;margin:0;padding:0 16px;border-radius:10px;background:#1e437b;box-shadow:0 4px 10px rgba(30,67,123,.12);font-size:14px;font-weight:650;letter-spacing:.01em;transition:background .15s,box-shadow .15s}
 #view-login #login-button:hover:not(:disabled){background:#17365f;box-shadow:0 6px 14px rgba(30,67,123,.18)}
 #view-login #login-button:active:not(:disabled){background:#102b51}
 #view-login .dms-signin-form #login-button{
@@ -7173,11 +7173,10 @@ body:not(.app-logged-in) #view-login{background:radial-gradient(ellipse at 50% 0
  background:linear-gradient(145deg,rgba(255,255,255,.78),rgba(196,221,251,.36))!important;
 }
 #view-login .dms-signin-form #login-button:focus-visible{outline:2px solid #2455bf;outline-offset:3px}
-#view-login .dms-password-actions{display:flex;align-items:center;gap:10px;min-width:0}
-#view-login .dms-password-actions .dms-signin-field{flex:1;min-width:0}
+#view-login .dms-login-actions{display:flex;align-items:center;gap:10px;min-width:0;margin-top:22px}
 #view-login #dms-passkey-login{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;margin:0;padding:0;border-radius:10px;touch-action:manipulation}
 #view-login #dms-passkey-login[hidden]{display:none!important}
-#view-login .dms-password-actions #dms-passkey-login{
+#view-login .dms-login-actions #dms-passkey-login{
  background:linear-gradient(145deg,rgba(255,255,255,.34),rgba(255,255,255,.05))!important;
  border:1px solid rgba(145,168,197,.35)!important;
  color:#183d73!important;
@@ -7185,8 +7184,8 @@ body:not(.app-logged-in) #view-login{background:radial-gradient(ellipse at 50% 0
  -webkit-backdrop-filter:blur(14px);
  backdrop-filter:blur(14px);
 }
-#view-login .dms-password-actions #dms-passkey-login:hover:not(:disabled),
-#view-login .dms-password-actions #dms-passkey-login:active:not(:disabled){
+#view-login .dms-login-actions #dms-passkey-login:hover:not(:disabled),
+#view-login .dms-login-actions #dms-passkey-login:active:not(:disabled){
  background:linear-gradient(145deg,rgba(255,255,255,.48),rgba(255,255,255,.12))!important;
 }
 #view-login #dms-passkey-login:focus-visible{outline:2px solid #2455bf;outline-offset:3px}
