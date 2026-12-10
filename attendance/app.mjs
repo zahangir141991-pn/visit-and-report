@@ -215,11 +215,11 @@ function withTimeout(promise,ms,message){let t;return Promise.race([Promise.reso
 async function start(){
  const phase=value=>window.attendanceBoot.phase(value);
  if(window.parent===window){window.attendanceBoot.fail('Open Attendance from an Admin or DM session in DMS.');return;}
- let handshakeTimer,unsubAuth;
+ let handshakeTimer,unsubAuth,recordsRead;
  const stop=()=>{
   if(state.closed)return;
   state.closed=true;state.generation++;state.records=[];state.identity=null;state.received=false;
-  clearTimeout(dataTimer);clearTimeout(handshakeTimer);
+  clearTimeout(dataTimer);clearTimeout(handshakeTimer);recordsRead?.abort();
   unsubRecords?.();unsubConnected?.();unsubAuth?.();closeDialog();phase('closed');
  };
  window.addEventListener('pagehide',stop,{once:true});
@@ -244,12 +244,45 @@ async function start(){
    };
    unsubAuth=auth.onAuthStateChanged(user=>{if(user?.uid!==account.uid)stop();});
    unsubConnected=watch('.info/connected',snap=>{state.connected=snap.val()===true;updateStatus();});
-   dataTimer=setTimeout(()=>window.attendanceBoot.fail('Attendance records did not arrive. Check Internet access and database permissions, then retry.'),12000);
-   unsubRecords=watch('attendance/records',snapshot=>{
-    if(state.closed||auth.currentUser?.uid!==account.uid)return;
-    clearTimeout(dataTimer);state.records=C.cleanRecords(snapshot.val());state.received=true;state.updatedAt=Date.now();
+   const current=()=>!state.closed&&auth.currentUser===account;
+   const acceptRecords=records=>{
+    if(!current())return;
+    clearTimeout(dataTimer);
+    state.records=C.cleanRecords(records);state.received=true;state.updatedAt=Date.now();
     phase('ready');updateStatus();if(canDraw())render();else state.dirty=true;
-   },()=>{clearTimeout(dataTimer);window.attendanceBoot.fail('Attendance permission was denied. Verify the DMS account and Firebase rules.');});
+   };
+   dataTimer=setTimeout(async()=>{
+    if(!current()||state.received)return;
+    const controller=new AbortController();
+    recordsRead=controller;
+    const timeout=setTimeout(()=>controller.abort(),12000);
+    try{
+     const parent=window.parent;
+     const endpoint=new URL('attendance/records.json',parent.firebase.app().options.databaseURL+'/');
+     const url=await parent.authenticatedDatabaseUrl(endpoint.href);
+     if(!current()||state.received||controller.signal.aborted)return;
+     const response=await fetch(url,{cache:'no-store',credentials:'omit',signal:controller.signal});
+     if(!response.ok){
+      if(response.status===401||response.status===403)throw Error('Attendance permission was denied. Sign in again and retry.');
+      throw Error('Attendance records could not be loaded. Try again.');
+     }
+     const records=await response.json();
+     if(current()&&!state.received)acceptRecords(records);
+    }catch(error){
+     if(current()&&!state.received)window.attendanceBoot.fail(error.name==='AbortError'?'Attendance records did not arrive. Check your connection and retry.':error.message);
+    }finally{
+     clearTimeout(timeout);
+     if(recordsRead===controller)recordsRead=null;
+    }
+   },3000);
+   unsubRecords=watch('attendance/records',snapshot=>{
+    if(!current())return;
+    acceptRecords(snapshot.val());recordsRead?.abort();
+   },()=>{
+    if(!current())return;
+    clearTimeout(dataTimer);recordsRead?.abort();
+    window.attendanceBoot.fail('Attendance permission was denied. Verify the DMS account and Firebase rules.');
+   });
   }catch(error){window.attendanceBoot.fail(error.message);}
  });
  phase('waiting');
