@@ -15,7 +15,7 @@
         html[data-dms-restoring] body:not(.app-logged-in) #view-login{display:none!important;visibility:hidden!important}
         html[data-dms-restoring] body:not(.app-logged-in) #dms-session-loading{display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:1rem;text-align:center;color:inherit}
     </style>
-    <meta name="dms-app-version" content="2026-12-10-attendance-session-v269">
+    <meta name="dms-app-version" content="2026-12-10-passkey-v270">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -988,6 +988,7 @@ body:has(#view-kyc-status.active) #app-copyright,body:has(#view-kyc-status.activ
         <div class="dms-signin-field"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg><input type="password" id="login-pass" autocomplete="current-password" enterkeyhint="go" placeholder="Password"></div>
       </div>
       <button type="button" class="btn" id="login-button" onclick="login(true,event)"><span id="login-button-label">Sign in</span><span class="dms-door-icon" aria-hidden="true"><span></span></span></button>
+      <button type="button" class="btn btn-sec" id="dms-passkey-login" onclick="signInWithDmsPasskey(event)" hidden>Fingerprint / Passkey দিয়ে Sign in</button>
     </form>
   </div>
 </div>
@@ -1531,6 +1532,12 @@ body.app-logged-in #view-login{display:none!important}
                     </div>
                     <button type="button" class="btn" onclick="changePassword()">Save New Password</button>
                     <button type="button" class="btn btn-sec" id="change-password-cancel" onclick="switchTab('form')">Cancel</button>
+                    <div id="dms-passkey-settings" hidden>
+                        <label for="dms-passkey-password">Passkey চালু করতে বর্তমান পাসওয়ার্ড দিন</label>
+                        <input id="dms-passkey-password" type="password" autocomplete="current-password">
+                        <button id="dms-passkey-register" type="button" class="btn btn-sec" onclick="registerDmsPasskey(event)">Enable Passkey</button>
+                        <p id="dms-passkey-status" role="status"></p>
+                    </div>
                 </div>
             </div>
 
@@ -1775,7 +1782,7 @@ body.app-logged-in #view-login{display:none!important}
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-12-10-attendance-session-v269';
+        const APP_CACHE_VERSION = '2026-12-10-passkey-v270';
         const APP_RELEASED_AT = 1796136370954;
         // Remove old automatic-reload parameters without reloading the page.
         try {
@@ -2656,6 +2663,7 @@ body.app-logged-in #view-login{display:none!important}
         function applyPasswordChangeRequirement() {
             const notice = document.getElementById('default-password-notice');
             const cancel = document.getElementById('change-password-cancel');
+            updateDmsPasskeyControls();
             if (notice) notice.style.display = mustChangeDefaultPassword ? 'block' : 'none';
             if (cancel) cancel.style.display = mustChangeDefaultPassword ? 'none' : '';
         }
@@ -2679,6 +2687,80 @@ body.app-logged-in #view-login{display:none!important}
             scene.append(runner, icon.cloneNode(true));
             document.body.appendChild(scene);
             setTimeout(() => scene.remove(), 1300);
+        }
+
+        const supportsDmsPasskeys=()=>window.isSecureContext&&typeof window.PublicKeyCredential==='function';
+        function updateDmsPasskeyControls(){
+            const loginButton=document.getElementById('dms-passkey-login');
+            const settings=document.getElementById('dms-passkey-settings');
+            if(loginButton)loginButton.hidden=!supportsDmsPasskeys();
+            if(settings)settings.hidden=!supportsDmsPasskeys()||!currentUser||mustChangeDefaultPassword;
+        }
+
+        async function signInWithDmsPasskey(event){
+            if(!event.isTrusted||!supportsDmsPasskeys()||loginInProgress||currentUser)return;
+            const button=event.currentTarget;
+            const user=normalizeLoginUserId(document.getElementById('login-user')?.value||'');
+            if(!user){showLoginAlert('আগে User ID দিন।','error');return;}
+            loginInProgress=true;
+            const passwordButton=document.getElementById('login-button');
+            button.disabled=true;
+            if(passwordButton)passwordButton.disabled=true;
+            try{
+                const {startAuthentication}=await import('./assets/dms-passkey-browser.mjs');
+                const {options}=await authServerRequest('/passkey/login/start',{userId:user});
+                const response=await startAuthentication({optionsJSON:options});
+                const result=await authServerRequest('/passkey/login/finish',{
+                    userId:user,response,deviceId:getDeviceId(),deviceLabel:getDeviceLabel(),
+                    userAgent:String(navigator.userAgent||'').slice(0,220)
+                });
+                if(result.userId!==user||typeof result.token!=='string'||!result.token)throw Error('Login identity verification failed');
+                await ensureFirebaseSdk();
+                await dmsSignOutPromise;
+                const auth=firebase.auth();
+                await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
+                const credential=await auth.signInWithCustomToken(result.token);
+                if(credential.user.uid!=='dms_'+user){
+                    await auth.signOut();
+                    throw Error('Login identity verification failed');
+                }
+                enterDmsSession(user,result.forceChange===true,result.loginAudit||null);
+            }catch(error){
+                showLoginAlert(error.name==='NotAllowedError'?'Passkey সাইন-ইন বাতিল হয়েছে।':error.message,'error');
+            }finally{
+                loginInProgress=false;
+                if(passwordButton)passwordButton.disabled=false;
+                button.disabled=false;
+            }
+        }
+
+        async function registerDmsPasskey(event){
+            if(!event.isTrusted||!supportsDmsPasskeys()||!currentUser||mustChangeDefaultPassword)return;
+            const button=event.currentTarget,input=document.getElementById('dms-passkey-password');
+            const status=document.getElementById('dms-passkey-status');
+            const password=input.value;
+            if(!password){status.textContent='বর্তমান পাসওয়ার্ড দিন।';return;}
+            const user=currentUser,generation=appSessionGeneration,account=firebase.auth().currentUser;
+            const current=()=>currentUser===user&&appSessionGeneration===generation&&firebase.auth().currentUser===account;
+            if(account?.uid!=='dms_'+user)return;
+            button.disabled=true;
+            status.textContent='Passkey যাচাই হচ্ছে…';
+            try{
+                const {startRegistration}=await import('./assets/dms-passkey-browser.mjs');
+                if(!current())return;
+                const {options}=await authServerRequest('/passkey/register/start',{idToken:await account.getIdToken(),password});
+                input.value='';
+                if(!current())return;
+                const response=await startRegistration({optionsJSON:options});
+                if(!current())return;
+                await authServerRequest('/passkey/register/finish',{idToken:await account.getIdToken(),response});
+                if(current())status.textContent='Passkey চালু হয়েছে।';
+            }catch(error){
+                if(current())status.textContent=error.name==='NotAllowedError'?'Passkey সেটআপ বাতিল হয়েছে।':error.message;
+            }finally{
+                if(current())input.value='';
+                button.disabled=false;
+            }
         }
 
         async function login(confirmed = false, activationEvent = null) {
@@ -5346,6 +5428,7 @@ let firebaseListenersStarted = false;
             // Check code/design updates even while the user is still on the login page.
             startAppUpdateMonitor();
 
+            updateDmsPasskeyControls();
             void resumeDmsSession();
 
             // Show the sign-in screen until a saved session is verified.
