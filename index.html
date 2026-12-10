@@ -2,7 +2,7 @@
 <html lang="bn">
 <head>
     <meta charset="UTF-8">
-    <meta name="dms-app-version" content="2026-12-09-morning-cash-v266">
+    <meta name="dms-app-version" content="2026-12-10-tab-session-v267">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -1761,7 +1761,7 @@ body.app-logged-in #view-login{display:none!important}
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-12-09-morning-cash-v266';
+        const APP_CACHE_VERSION = '2026-12-10-tab-session-v267';
         const APP_RELEASED_AT = 1796136370954;
         // Remove old automatic-reload parameters without reloading the page.
         try {
@@ -2092,7 +2092,7 @@ body.app-logged-in #view-login{display:none!important}
                 (async () => {
                     await ensureFirebaseSdk({authOnly: true});
                     await dmsSignOutPromise;
-                    await firebase.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
+                    await firebase.auth().setPersistence(firebase.auth.Auth.Persistence.SESSION);
                 })()
             ]);
             if(result.userId!==user||typeof result.token!=='string'||!result.token)throw Error('Login identity verification failed');
@@ -2219,7 +2219,7 @@ body.app-logged-in #view-login{display:none!important}
                 stopLoginHeartbeat();
                 const audit=verifiedLoginAudit?.userId===userId&&verifiedLoginAudit.deviceId===deviceId?verifiedLoginAudit:null;
                 const now=audit?.loginAt||Date.now(),root=db.ref('user_login_sessions/'+userId);
-                state={userId,deviceId,generation,root,historyRef:audit?db.ref('user_login_history/'+audit.date+'/'+audit.eventKey):db.ref('user_login_history/'+getDhakaToday()).push(),sessionSaved:false,historySaved:!!audit,alertChecked:false,promise:null,
+                state={userId,deviceId,generation,root,historyRef:audit?db.ref('user_login_history/'+audit.date+'/'+audit.eventKey):db.ref('user_login_history/'+getDhakaToday()).push(),sessionSaved:false,historySaved:!!audit||resumedDmsSession,alertChecked:false,promise:null,
                     session:{userId,deviceId,deviceLabel:getDeviceLabel(),userAgent:String(navigator.userAgent||'').slice(0,220),loginAt:audit?.loginAt||firebase.database.ServerValue.TIMESTAMP,loginTime:loginTimeText(now),lastSeen:firebase.database.ServerValue.TIMESTAMP,lastActiveTime:loginTimeText(now),active:true,loginEventId:audit?.eventKey||userId+'-'+deviceId+'-'+now,loginDate:audit?.date||getDhakaToday()}};
                 loginTrackingState=state;
                 // Start before optional reads/alerts; failed writes are retried without another Sign in.
@@ -2638,6 +2638,7 @@ body.app-logged-in #view-login{display:none!important}
 
         let loginInProgress = false;
         let mustChangeDefaultPassword = false;
+        let resumedDmsSession = false;
         function applyPasswordChangeRequirement() {
             const notice = document.getElementById('default-password-notice');
             const cancel = document.getElementById('change-password-cancel');
@@ -2691,10 +2692,23 @@ body.app-logged-in #view-login{display:none!important}
             userPasswords[user]=pass;savePasswords();
 
 
-            // Login itself must never depend on Firebase/network/table loading.
-            // Enter the app first, then initialize optional data services safely.
-            appSessionGeneration++;currentUser = user;window.DmsTheme?.signIn(user);startDmsIdleLogout();verifiedLoginAudit=cloudAuth?.loginAudit||null;syncReportUploadClock();
-            mustChangeDefaultPassword = cloudAuth?.forceChange===true||isWeakDmsPassword(pass);
+            enterDmsSession(user,cloudAuth?.forceChange===true||isWeakDmsPassword(pass),cloudAuth?.loginAudit||null);
+            return false;
+            }catch(error){showLoginAlert('Login সম্পন্ন হয়নি। আবার চেষ্টা করুন।','error');console.warn('Login failed:',error);return false;}
+            finally{loginInProgress=false;if(loginButton){loginButton.disabled=false;if(loginLabel)loginLabel.textContent='Sign in';}}
+        }
+
+        function enterDmsSession(user,forceChange,audit,deadline){
+            appSessionGeneration++;
+            currentUser=user;
+            resumedDmsSession=deadline!==undefined;
+            mustChangeDefaultPassword=forceChange;
+            verifiedLoginAudit=audit;
+            window.DmsTheme?.signIn(user);
+            startDmsIdleLogout(deadline);
+            syncReportUploadClock();
+            const loginAlert=document.getElementById('login-alert');
+            const loginLabel=document.getElementById('login-button-label');
             clearRuntimeDataCaches();
             document.body.classList.add('app-logged-in');
             startAppUpdateMonitor();
@@ -2723,7 +2737,7 @@ body.app-logged-in #view-login{display:none!important}
             if (appNav) { appNav.classList.remove('hidden'); appNav.classList.add('nav-visible'); }
 
 
-            try {
+            {
                 const roleInfo = getRoleInfo();
                 const dsoUserId = roleInfo.role === 'DSO' ? String(roleInfo.dsoWallet || '').slice(-3) : '';
                 const displayName = roleInfo.role === 'Admin' ? 'ADMIN' :
@@ -2778,15 +2792,39 @@ body.app-logged-in #view-login{display:none!important}
                     } else switchTab('dashboard');
                 } catch (e) {}
                 setTimeout(() => { try { updateVisitSubmitState(); } catch (e) {} }, 300);
-                // No automatic page reload after login. Data can be refreshed safely
-                // from the sidebar without ending the current session.
-            } finally {
-                loginInProgress = false;
-                if (loginButton) { loginButton.disabled = false; if(loginLabel)loginLabel.textContent='Sign in'; }
             }
-            return false;
-            }catch(error){showLoginAlert('Login সম্পন্ন হয়নি। আবার চেষ্টা করুন।','error');console.warn('Login failed:',error);return false;}
-            finally{loginInProgress=false;if(loginButton){loginButton.disabled=false;if(loginLabel)loginLabel.textContent='Sign in';}}
+        }
+
+        async function resumeDmsSession(){
+            let saved;
+            try{saved=JSON.parse(sessionStorage.getItem(DMS_TAB_SESSION_KEY)||'null');}catch(_){}
+            if(!saved||loginInProgress||currentUser)return;
+            const button=document.getElementById('login-button');
+            loginInProgress=true;
+            if(button)button.disabled=true;
+            let auth;
+            try{
+                await ensureFirebaseSdk({authOnly:true});
+                auth=firebase.auth();
+                const account=await new Promise((resolve,reject)=>{
+                    const unsubscribe=auth.onAuthStateChanged(user=>{unsubscribe();resolve(user);},error=>{unsubscribe();reject(error);});
+                });
+                if(!account||account.uid!=='dms_'+saved.user||!isDmsTabSessionActive(saved,Date.now()))throw Error('No active tab session');
+                const {claims}=await account.getIdTokenResult(true);
+                if(claims.dmsAuthenticated!==true||claims.dmsUserId!==saved.user)throw Error('Invalid session identity');
+                await ensureFirebaseSdk();
+                if(!isDmsTabSessionActive(saved,Date.now()))throw Error('Expired tab session');
+                enterDmsSession(saved.user,saved.forceChange===true||claims.dmsPasswordChangeRequired!==false,null,saved.deadline);
+            }catch(error){
+                if(currentUser)logout();
+                else {
+                    clearDmsTabSession();
+                    if(auth)await auth.signOut().catch(()=>{});
+                }
+            }finally{
+                loginInProgress=false;
+                if(button)button.disabled=false;
+            }
         }
 
         function clearVisitFormForNewVisit() {
@@ -2842,8 +2880,25 @@ function clearPrivateSessionData(){
 }
         const DMS_IDLE_LIMIT_MS = 10 * 60 * 1000;
         const dmsActivityEvents = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'touchmove', 'input'];
+        const DMS_TAB_SESSION_KEY='dms_tab_session';
         let dmsIdleDeadline = null;
+        let dmsLastSessionWrite=0;
         let dmsIdleTimer;
+
+        function isDmsTabSessionActive(session,now){
+            return typeof session.user==='string'&&Number.isFinite(session.deadline)&&session.deadline>now&&session.deadline-now<=DMS_IDLE_LIMIT_MS;
+        }
+
+        function clearDmsTabSession(){
+            try{sessionStorage.removeItem(DMS_TAB_SESSION_KEY);}catch(_){}
+        }
+
+        function persistDmsTabSession(){
+            try{
+                sessionStorage.setItem(DMS_TAB_SESSION_KEY,JSON.stringify({user:currentUser,deadline:dmsIdleDeadline,forceChange:mustChangeDefaultPassword}));
+                dmsLastSessionWrite=Date.now();
+            }catch(_){}
+        }
 
         function stopDmsIdleLogout() {
             clearTimeout(dmsIdleTimer);
@@ -2861,15 +2916,20 @@ function clearPrivateSessionData(){
             logout();
         }
 
-        function startDmsIdleLogout() {
-            dmsIdleDeadline = Date.now() + DMS_IDLE_LIMIT_MS;
+        function startDmsIdleLogout(deadline=Date.now()+DMS_IDLE_LIMIT_MS) {
+            dmsIdleDeadline = deadline;
+            persistDmsTabSession();
             checkDmsIdleLogout();
         }
 
         function recordDmsActivity(event) {
             if (!event.isTrusted || !currentUser || dmsIdleDeadline === null) return;
             if (Date.now() >= dmsIdleDeadline) checkDmsIdleLogout();
-            else dmsIdleDeadline = Date.now() + DMS_IDLE_LIMIT_MS;
+            else {
+                const now=Date.now();
+                dmsIdleDeadline=now+DMS_IDLE_LIMIT_MS;
+                if(now-dmsLastSessionWrite>=1000)persistDmsTabSession();
+            }
         }
 
         function bindDmsActivity(target) {
@@ -2881,11 +2941,14 @@ function clearPrivateSessionData(){
         bindDmsActivity(document);
         document.addEventListener('visibilitychange', checkDmsIdleLogout);
         window.addEventListener('pageshow', checkDmsIdleLogout);
+        window.addEventListener('pagehide',()=>{if(currentUser&&dmsIdleDeadline>Date.now())persistDmsTabSession();});
         window.addEventListener('focus', checkDmsIdleLogout);
 
         function logout() {
             document.querySelector('.dms-door-motion')?.remove();
             stopDmsIdleLogout();
+            clearDmsTabSession();
+            resumedDmsSession=false;
             closeDmsAttendance();
             appSessionGeneration++;kycPhotoViewToken++;visitPhotoMemoryCache.clear();kycPhotoRequests.clear();kycAttemptTokens.clear();closeVisitDetails();stopKycShopCamera();clearKycForm();resetSessionFilters();
             closeMobileNav();
@@ -5265,7 +5328,9 @@ let firebaseListenersStarted = false;
             // Check code/design updates even while the user is still on the login page.
             startAppUpdateMonitor();
 
-            // Fresh page = login screen only.
+            void resumeDmsSession();
+
+            // Show the sign-in screen until a saved session is verified.
             if (!currentUser) {
                 closeMobileNav();
                 if (loginView) {
