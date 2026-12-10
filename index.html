@@ -2,7 +2,20 @@
 <html lang="bn">
 <head>
     <meta charset="UTF-8">
-    <meta name="dms-app-version" content="2026-12-10-tab-session-v267">
+    <script>
+    try {
+        const saved=JSON.parse(sessionStorage.getItem('dms_tab_session')||'null');
+        const remaining=saved?.deadline-Date.now();
+        if(typeof saved?.user==='string'&&remaining>0&&remaining<=600000)
+            document.documentElement.dataset.dmsRestoring='true';
+    } catch (_) {}
+    </script>
+    <style>
+        #dms-session-loading{display:none}
+        html[data-dms-restoring] body:not(.app-logged-in) #view-login{display:none!important;visibility:hidden!important}
+        html[data-dms-restoring] body:not(.app-logged-in) #dms-session-loading{display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:1rem;text-align:center;color:inherit}
+    </style>
+    <meta name="dms-app-version" content="2026-12-10-session-reload-v268">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -952,6 +965,7 @@ body:has(#view-kyc-status.active) #app-copyright,body:has(#view-kyc-status.activ
 <link rel="stylesheet" href="feedback/visit-feedback.css?v=186">
 </head>
 <body style="margin:0;background:#f8fafc;color:#0f172a;min-height:100vh;">
+    <div id="dms-session-loading" role="status">সেশন যাচাই হচ্ছে…</div>
 <header id="app-header" style="display:block;background:#2563eb;color:#fff;padding:18px 20px;text-align:center;">
   <button type="button" id="mobile-menu-btn" aria-label="Open navigation" aria-expanded="false" onclick="toggleMobileNav()">☰</button>
   <h1 style="display:flex;align-items:center;justify-content:center;gap:9px"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIiB2aWV3Qm94PSIwIDAgNTEyIDUxMiI+PHRpdGxlPkRNUzwvdGl0bGU+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJiZyIgeDI9IjEiIHkyPSIxIj48c3RvcCBzdG9wLWNvbG9yPSIjMjU2M2ViIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMTQzYjk1Ii8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMTYiIGZpbGw9InVybCgjYmcpIi8+PHBhdGggZmlsbD0iI2ZmZiIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMTEyIDExMkgyMjZDMzM0IDExMiA0MDIgMTY0IDQwMiAyNTZTMzM0IDQwMCAyMjYgNDAwSDExMlYxMTJaTTE3MiAxNzJWMzQwSDIyNEMyOTYgMzQwIDM0MCAzMTAgMzQwIDI1NlMyOTYgMTcyIDIyNCAxNzJIMTcyWiIvPjxyZWN0IHg9IjE5OCIgeT0iMjU5IiB3aWR0aD0iMjkiIGhlaWdodD0iNTMiIHJ4PSI4IiBmaWxsPSIjNWVlYWQ0Ii8+PHJlY3QgeD0iMjQwIiB5PSIyMjYiIHdpZHRoPSIyOSIgaGVpZ2h0PSI4NiIgcng9IjgiIGZpbGw9IiM1ZWVhZDQiLz48cmVjdCB4PSIyODIiIHk9IjE5MiIgd2lkdGg9IjI5IiBoZWlnaHQ9IjEyMCIgcng9IjgiIGZpbGw9IiM1ZWVhZDQiLz48L3N2Zz4K" alt="" width="36" height="36" style="display:block;border-radius:9px">DMS</h1>
@@ -1761,7 +1775,7 @@ body.app-logged-in #view-login{display:none!important}
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-12-10-tab-session-v267';
+        const APP_CACHE_VERSION = '2026-12-10-session-reload-v268';
         const APP_RELEASED_AT = 1796136370954;
         // Remove old automatic-reload parameters without reloading the page.
         try {
@@ -2798,7 +2812,10 @@ body.app-logged-in #view-login{display:none!important}
         async function resumeDmsSession(){
             let saved;
             try{saved=JSON.parse(sessionStorage.getItem(DMS_TAB_SESSION_KEY)||'null');}catch(_){}
-            if(!saved||loginInProgress||currentUser)return;
+            if(!saved||loginInProgress||currentUser){
+                delete document.documentElement.dataset.dmsRestoring;
+                return;
+            }
             const button=document.getElementById('login-button');
             loginInProgress=true;
             if(button)button.disabled=true;
@@ -2822,6 +2839,7 @@ body.app-logged-in #view-login{display:none!important}
                     if(auth)await auth.signOut().catch(()=>{});
                 }
             }finally{
+                delete document.documentElement.dataset.dmsRestoring;
                 loginInProgress=false;
                 if(button)button.disabled=false;
             }
