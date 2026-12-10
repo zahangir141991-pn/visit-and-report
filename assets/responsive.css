@@ -249,3 +249,8 @@
   grid-template-columns:minmax(0,1fr)!important;
  }
 }
+
+/* Mobile browser scroll can misalign the fixed clone and cover report rows. */
+@media screen and (max-width:767px), screen and (hover:none) and (pointer:coarse) {
+ .report-floating-head { display:none!important; }
+}
