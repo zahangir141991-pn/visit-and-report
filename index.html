@@ -15,7 +15,7 @@
         html[data-dms-restoring] body:not(.app-logged-in) #view-login{display:none!important;visibility:hidden!important}
         html[data-dms-restoring] body:not(.app-logged-in) #dms-session-loading{display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:1rem;text-align:center;color:inherit}
     </style>
-    <meta name="dms-app-version" content="2026-12-10-session-reload-v268">
+    <meta name="dms-app-version" content="2026-12-10-attendance-session-v269">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -1775,7 +1775,7 @@ body.app-logged-in #view-login{display:none!important}
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-12-10-session-reload-v268';
+        const APP_CACHE_VERSION = '2026-12-10-attendance-session-v269';
         const APP_RELEASED_AT = 1796136370954;
         // Remove old automatic-reload parameters without reloading the page.
         try {
@@ -6964,16 +6964,16 @@ function resetSessionFilters(){
 <style>html.attendance-open,html.attendance-open body{overflow:hidden!important}#dms-attendance-shell{position:fixed;inset:0;z-index:20000;background:#f1f5f7;display:none}#dms-attendance-shell.open{display:block}#dms-attendance-frame{border:0;width:100%;height:100%;height:100dvh;display:block}#dms-attendance-close{position:absolute;right:12px;bottom:14px;padding:10px 16px;background:#102c38;color:white;border:0;border-radius:9px;z-index:1}</style>
 <section id="dms-attendance-shell" aria-label="Attendance"><iframe id="dms-attendance-frame" title="DMS Attendance" referrerpolicy="same-origin"></iframe><button id="dms-attendance-close" type="button" onclick="closeDmsAttendance()">DMS-এ ফিরুন</button></section>
 <script>
-let attendanceRequestController=null,attendanceOpenGeneration=0;
+let attendanceOpenGeneration=0;
 document.getElementById('dms-attendance-frame').addEventListener('load', event => {
  const attendanceDocument=event.currentTarget.contentDocument;
  if(attendanceDocument)bindDmsActivity(attendanceDocument);
 });
 function closeDmsAttendance(){
  attendanceOpenGeneration++;
- if(attendanceRequestController){attendanceRequestController.abort();attendanceRequestController=null;}
  const frame=document.getElementById('dms-attendance-frame');
  frame?.contentWindow?.postMessage({type:'DMS_ATTENDANCE_CLOSED'},location.origin);
+ document.documentElement.classList.remove('attendance-open');
  frame?.removeAttribute('src');document.getElementById('dms-attendance-shell')?.classList.remove('open');
 }
 function openDmsAttendance(){
@@ -6981,7 +6981,7 @@ function openDmsAttendance(){
  if(mustChangeDefaultPassword){alert('আগে Default Password পরিবর্তন করুন।');return;}
  if(location.protocol==='file:'){alert('DMS ও attendance.html একই Hosting-এ খুলুন।');return;}
  closeDmsAttendance();document.documentElement.classList.add('attendance-open');document.getElementById('dms-attendance-shell').classList.add('open');
- document.getElementById('dms-attendance-frame').src='attendance.html?v=245';
+ document.getElementById('dms-attendance-frame').src='attendance.html?v=246';
 }
 window.addEventListener('message',async event=>{
  const frame=document.getElementById('dms-attendance-frame'),shell=document.getElementById('dms-attendance-shell');
@@ -6990,27 +6990,18 @@ window.addEventListener('message',async event=>{
  if(msg.type==='DMS_ATTENDANCE_CLOSE'){closeDmsAttendance();return;}
  if(msg.type!=='DMS_ATTENDANCE_READY')return;
  const generation=appSessionGeneration,openGeneration=attendanceOpenGeneration,user=currentUser;
- if(attendanceRequestController)attendanceRequestController.abort();
- const controller=new AbortController();attendanceRequestController=controller;
- const isCurrent=()=>!controller.signal.aborted&&attendanceRequestController===controller&&generation===appSessionGeneration&&openGeneration===attendanceOpenGeneration&&user===currentUser&&shell.classList.contains('open');
- const reply=data=>{if(generation===appSessionGeneration&&openGeneration===attendanceOpenGeneration&&user===currentUser&&attendanceRequestController===controller&&shell.classList.contains('open'))frame.contentWindow?.postMessage(data,location.origin);};
- const timer=setTimeout(()=>controller.abort(),15000);
+ const isCurrent=()=>generation===appSessionGeneration&&openGeneration===attendanceOpenGeneration&&user===currentUser&&shell.classList.contains('open');
+ const reply=data=>{if(isCurrent())frame.contentWindow?.postMessage(data,location.origin);};
  try{
-  if(!user||mustChangeDefaultPassword||!['Admin','DM'].includes(getRoleInfo().role))throw Error('DMS-এর Admin/DM লগইন প্রয়োজন।');
-  const configResponse=await fetch('attendance-connection.json',{cache:'no-store',signal:controller.signal});
-  if(!configResponse.ok)throw Error('attendance-connection.json পাওয়া যায়নি।');
-  const config=await configResponse.json();
-  let endpoint;try{endpoint=new URL(config.tokenEndpoint);}catch(_){throw Error('Attendance token endpoint সঠিক নয়।');}
-  if(endpoint.protocol!=='https:')throw Error('Attendance token endpoint HTTPS হতে হবে।');
-  // Send login credentials only to the explicitly configured application server.
-  if(endpoint.origin!=='https://dms-attendance-login.zahangir-ithome.workers.dev')throw Error('Attendance সার্ভারের ঠিকানা অনুমোদিত নয়।');
-  if(!isCurrent())return;
-  const response=await fetch(endpoint.href,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:user,password:String(userPasswords[user]||'')}),signal:controller.signal});
-  let data;try{data=await response.json();}catch(_){throw Error('Attendance সার্ভার সঠিক উত্তর দেয়নি।');}
-  if(!response.ok||typeof data.token!=='string'||!data.token)throw Error(data.error||'Attendance অনুমতি যাচাই হয়নি।');
-  if(isCurrent())reply({type:'DMS_ATTENDANCE_TOKEN',token:data.token,identity:{userId:user,role:getRoleInfo().role}});
- }catch(error){reply({type:'DMS_ATTENDANCE_ERROR',message:error.name==='AbortError'?'Attendance সার্ভার সময়মতো উত্তর দেয়নি। আবার খুলুন।':error.message});}
- finally{clearTimeout(timer);if(attendanceRequestController===controller)attendanceRequestController=null;}
+  const role=getRoleInfo().role;
+  const account=firebase.auth().currentUser;
+  if(!user||mustChangeDefaultPassword||!['Admin','DM'].includes(role)||account?.uid!=='dms_'+user)
+    throw Error('DMS-এর Admin/DM লগইন প্রয়োজন।');
+  const {claims}=await account.getIdTokenResult();
+  if(claims.attendanceAdmin!==true||claims.dmsAuthenticated!==true||claims.dmsUserId!==user||claims.dmsPasswordChangeRequired!==false)
+    throw Error('Attendance ব্যবহারের অনুমতি পাওয়া যায়নি।');
+  if(firebase.auth().currentUser===account)reply({type:'DMS_ATTENDANCE_SESSION',identity:{userId:user,role}});
+ }catch(error){reply({type:'DMS_ATTENDANCE_ERROR',message:error.message});}
 });
 
 /* Upload timestamps use the saved server time. A single local ticker makes
