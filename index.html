@@ -15,7 +15,7 @@
         html[data-dms-restoring] body:not(.app-logged-in) #view-login{display:none!important;visibility:hidden!important}
         html[data-dms-restoring] body:not(.app-logged-in) #dms-session-loading{display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:1rem;text-align:center;color:inherit}
     </style>
-    <meta name="dms-app-version" content="2026-12-11-responsive-login-v282">
+    <meta name="dms-app-version" content="2026-12-11-passkey-load-v283">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -1788,7 +1788,7 @@ body.app-logged-in #view-login{display:none!important}
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-12-11-responsive-login-v282';
+        const APP_CACHE_VERSION = '2026-12-11-passkey-load-v283';
         const APP_RELEASED_AT = 1796136370954;
         // Remove old automatic-reload parameters without reloading the page.
         try {
@@ -2114,8 +2114,14 @@ body.app-logged-in #view-login{display:none!important}
             }finally{clearTimeout(timer);}
         }
         async function signInDmsServer(user,password){
+            return establishDmsFirebaseSession(user,authServerRequest('/login',{
+                userId:user,password,deviceId:getDeviceId(),deviceLabel:getDeviceLabel(),
+                userAgent:String(navigator.userAgent||'').slice(0,220)
+            }));
+        }
+        async function establishDmsFirebaseSession(user,verification){
             const [result]=await Promise.all([
-                authServerRequest('/login',{userId:user,password,deviceId:getDeviceId(),deviceLabel:getDeviceLabel(),userAgent:String(navigator.userAgent||'').slice(0,220)}),
+                verification,
                 (async () => {
                     await ensureFirebaseSdk({authOnly: true});
                     await dmsSignOutPromise;
@@ -2713,23 +2719,15 @@ body.app-logged-in #view-login{display:none!important}
             button.disabled=true;
             if(passwordButton)passwordButton.disabled=true;
             try{
-                const {startAuthentication}=await import('./assets/dms-passkey-browser.mjs');
-                const {options}=await authServerRequest('/passkey/login/start',{userId:user});
+                const [{startAuthentication},{options}]=await Promise.all([
+                    import('./assets/dms-passkey-browser.mjs'),
+                    authServerRequest('/passkey/login/start',{userId:user})
+                ]);
                 const response=await startAuthentication({optionsJSON:options});
-                const result=await authServerRequest('/passkey/login/finish',{
+                const result=await establishDmsFirebaseSession(user,authServerRequest('/passkey/login/finish',{
                     userId:user,response,deviceId:getDeviceId(),deviceLabel:getDeviceLabel(),
                     userAgent:String(navigator.userAgent||'').slice(0,220)
-                });
-                if(result.userId!==user||typeof result.token!=='string'||!result.token)throw Error('Login identity verification failed');
-                await ensureFirebaseSdk();
-                await dmsSignOutPromise;
-                const auth=firebase.auth();
-                await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
-                const credential=await auth.signInWithCustomToken(result.token);
-                if(credential.user.uid!=='dms_'+user){
-                    await auth.signOut();
-                    throw Error('Login identity verification failed');
-                }
+                }));
                 enterDmsSession(user,result.forceChange===true,result.loginAudit||null);
             }catch(error){
                 showLoginAlert(error.name==='NotAllowedError'?'Passkey সাইন-ইন বাতিল হয়েছে।':error.message,'error');
