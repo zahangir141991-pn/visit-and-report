@@ -17,7 +17,7 @@
         html[data-dms-restoring] body:not(.app-logged-in) #view-login{display:none!important;visibility:hidden!important}
         html[data-dms-restoring] body:not(.app-logged-in) #dms-session-loading{display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:1rem;text-align:center;color:inherit}
     </style>
-    <meta name="dms-app-version" content="2026-12-11-attendance-session-fixes-v289">
+    <meta name="dms-app-version" content="2026-12-11-login-cursor-v290">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -1868,8 +1868,8 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-12-11-attendance-session-fixes-v289';
-        const APP_RELEASED_AT = 1796993622956;
+        const APP_CACHE_VERSION = '2026-12-11-login-cursor-v290';
+        const APP_RELEASED_AT = 1796999887116;
         // Remove old automatic-reload parameters without reloading the page.
         try {
             const cleanUrl=new URL(location.href);
@@ -3186,7 +3186,6 @@ function clearPrivateSessionData(){
             if (headerNameEl) headerNameEl.innerText = '';
             const loginPass = document.getElementById('login-pass');
             loginPass.value = ''; loginPass.type = 'password';
-            document.getElementById('login-user').focus();
             // Show login instantly. Non-visible cleanup runs after the browser paints.
             const logoutGeneration=appSessionGeneration;
             const cleanup = () => {
