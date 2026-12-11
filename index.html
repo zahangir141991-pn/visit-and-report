@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <script>
+    if(window.isSecureContext&&typeof window.PublicKeyCredential==='function')
+        document.documentElement.dataset.dmsPasskeySupported='true';
     try {
         const saved=JSON.parse(sessionStorage.getItem('dms_tab_session')||'null');
         const remaining=saved?.deadline-Date.now();
@@ -15,7 +17,7 @@
         html[data-dms-restoring] body:not(.app-logged-in) #view-login{display:none!important;visibility:hidden!important}
         html[data-dms-restoring] body:not(.app-logged-in) #dms-session-loading{display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:1rem;text-align:center;color:inherit}
     </style>
-    <meta name="dms-app-version" content="2026-12-11-update-after-login-v287">
+    <meta name="dms-app-version" content="2026-12-11-login-first-frame-v288">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -1054,6 +1056,7 @@ body:not(.app-logged-in) #view-login{background:radial-gradient(ellipse at 50% 0
 #view-login .dms-signin-form #login-button:focus-visible{outline:2px solid #2455bf;outline-offset:3px}
 #view-login .dms-login-actions{display:flex;align-items:center;gap:10px;min-width:0;margin-top:22px}
 #view-login #dms-passkey-login{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;margin:0;padding:0;border-radius:10px;touch-action:manipulation}
+html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
 #view-login #dms-passkey-login[hidden]{display:none!important}
 #view-login .dms-login-actions #dms-passkey-login{
  background:linear-gradient(145deg,rgba(255,255,255,.34),rgba(255,255,255,.05))!important;
@@ -1131,7 +1134,7 @@ body:not(.app-logged-in) #view-login{background:radial-gradient(ellipse at 50% 0
       </div>
       <div class="dms-login-actions">
         <button type="button" class="btn" id="login-button" onclick="login(true,event)"><span id="login-button-label">Login</span></button>
-        <button type="button" class="btn" id="dms-passkey-login" onclick="signInWithDmsPasskey(event)" aria-label="Fingerprint / Passkey দিয়ে Login" title="Fingerprint / Passkey" hidden>
+        <button type="button" class="btn" id="dms-passkey-login" onclick="signInWithDmsPasskey(event)" aria-label="Fingerprint / Passkey দিয়ে Login" title="Fingerprint / Passkey">
           <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3.5 7.5a10 10 0 0 1 17 0M2.5 12a9.5 9.5 0 0 1 19 0M5 16c.4-1.3.5-2.7.5-4a6.5 6.5 0 0 1 13 0c0 1.5.5 2.5 2 3M7 20c1.2-2.2 1.5-5.3 1.5-8a3.5 3.5 0 0 1 7 0c0 3 1.3 5 4 6M10 22c1.2-2.7 2-5.7 2-10m1 5c.6 2 1.9 3.5 3.7 4.5"/>
           </svg>
@@ -1865,7 +1868,7 @@ body:not(.app-logged-in) #view-login{background:radial-gradient(ellipse at 50% 0
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-12-11-update-after-login-v287';
+        const APP_CACHE_VERSION = '2026-12-11-login-first-frame-v288';
         const APP_RELEASED_AT = 1796136370954;
         // Remove old automatic-reload parameters without reloading the page.
         try {
@@ -2190,11 +2193,11 @@ body:not(.app-logged-in) #view-login{background:radial-gradient(ellipse at 50% 0
                 if(!response.ok){const error=Error(data.error||'Login server unavailable');error.status=response.status;throw error;}return data;
             }finally{clearTimeout(timer);}
         }
-        async function signInDmsServer(user,password){
+        async function signInDmsServer(user,password,options){
             return establishDmsFirebaseSession(user,authServerRequest('/login',{
                 userId:user,password,deviceId:getDeviceId(),deviceLabel:getDeviceLabel(),
                 userAgent:String(navigator.userAgent||'').slice(0,220)
-            }));
+            }),options);
         }
         async function prepareDmsFirebaseSession(){
             await ensureFirebaseSdk({authOnly:true});
@@ -2869,11 +2872,11 @@ body:not(.app-logged-in) #view-login{background:radial-gradient(ellipse at 50% 0
             try{
             let cloudAuth;
             animateAuthDoor(loginButton);
-            try{cloudAuth=await signInDmsServer(user,pass);}catch(e){showLoginAlert(e.name==='AbortError'?'Login server সময়মতো উত্তর দেয়নি। আবার চেষ্টা করুন।':e.message,'error');return false;}
+            try{cloudAuth=await signInDmsServer(user,pass,{waitForDatabase:false});}catch(e){showLoginAlert(e.name==='AbortError'?'Login server সময়মতো উত্তর দেয়নি। আবার চেষ্টা করুন।':e.message,'error');return false;}
             userPasswords[user]=pass;savePasswords();
 
 
-            enterDmsSession(user,cloudAuth?.forceChange===true||isWeakDmsPassword(pass),cloudAuth?.loginAudit||null);
+            enterDmsSession(user,cloudAuth?.forceChange===true||isWeakDmsPassword(pass),cloudAuth?.loginAudit||null,undefined,{deferStartup:true});
             return false;
             }catch(error){showLoginAlert('Login সম্পন্ন হয়নি। আবার চেষ্টা করুন।','error');console.warn('Login failed:',error);return false;}
             finally{loginInProgress=false;if(loginButton){loginButton.disabled=false;if(loginLabel)loginLabel.textContent='Login';}}
