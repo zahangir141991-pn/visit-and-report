@@ -713,3 +713,29 @@
     box-shadow: var(--dms-field-shadow), 0 0 0 2px #477bb24d;
   }
 }
+
+@media screen {
+  #view-login .dms-signin-logo {
+    flex-direction: row;
+    justify-content: center;
+    gap: clamp(4px, 1vw, 8px);
+  }
+  #view-login .dms-signin-logo::after {
+    content: "MS" / "";
+    font: 800 clamp(1.9rem, 7vw, 3rem)/1 system-ui, sans-serif;
+    letter-spacing: -.06em;
+    color: #173b8c;
+  }
+  #app-header h1 {
+    font-size: 0 !important;
+    gap: 4px !important;
+  }
+  #app-header h1::after {
+    content: "MS" / "";
+    font: 800 clamp(1rem, 2.2vw, 1.25rem)/1 system-ui, sans-serif;
+    letter-spacing: -.045em;
+  }
+  @media (max-height: 500px) {
+    #view-login .dms-signin-logo::after { font-size: 2rem; }
+  }
+}
