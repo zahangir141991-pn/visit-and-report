@@ -17,7 +17,7 @@
         html[data-dms-restoring] body:not(.app-logged-in) #view-login{display:none!important;visibility:hidden!important}
         html[data-dms-restoring] body:not(.app-logged-in) #dms-session-loading{display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:1rem;text-align:center;color:inherit}
     </style>
-    <meta name="dms-app-version" content="2026-12-11-login-footer-v291">
+    <meta name="dms-app-version" content="2026-12-11-fullscreen-login-v292">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -1129,6 +1129,25 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
   #view-login .dms-signin-form .form-group { margin-bottom: 8px; }
   #view-login .dms-login-actions { margin-top: 12px; }
 }
+@media screen {
+  html:has(body:not(.app-logged-in)),
+  body:not(.app-logged-in) {
+    scrollbar-width: none;
+  }
+  html:has(body:not(.app-logged-in))::-webkit-scrollbar,
+  body:not(.app-logged-in)::-webkit-scrollbar {
+    display: none;
+  }
+  html body:not(.app-logged-in) #view-login {
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-wrap: anywhere;
+  }
+  #view-login .dms-signin {
+    padding-inline: clamp(4px, 5vw, 32px);
+  }
+}
 </style>
 </head>
 <body style="margin:0;background:#f8fafc;color:#0f172a;min-height:100vh;">
@@ -1891,8 +1910,8 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-12-11-login-footer-v291';
-        const APP_RELEASED_AT = 1797000291727;
+        const APP_CACHE_VERSION = '2026-12-11-fullscreen-login-v292';
+        const APP_RELEASED_AT = 1797000683855;
         // Remove old automatic-reload parameters without reloading the page.
         try {
             const cleanUrl=new URL(location.href);
