@@ -15,7 +15,7 @@
         html[data-dms-restoring] body:not(.app-logged-in) #view-login{display:none!important;visibility:hidden!important}
         html[data-dms-restoring] body:not(.app-logged-in) #dms-session-loading{display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:1rem;text-align:center;color:inherit}
     </style>
-    <meta name="dms-app-version" content="2026-12-11-login-first-render-v286">
+    <meta name="dms-app-version" content="2026-12-11-update-after-login-v287">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -737,7 +737,7 @@ img,video,canvas,svg{max-width:100%;height:auto}
 #submit-reason-popup .reason-message{font-size:.9rem;color:#475569;line-height:1.5;margin:0}
 
 #app-update-popup{position:fixed;inset:0;background:rgba(15,23,42,.58);z-index:15000;display:none;align-items:center;justify-content:center;padding:18px}
-#app-update-popup.show{display:flex}
+body.app-logged-in #app-update-popup.show{display:flex}
 #app-update-popup .update-card{width:min(390px,94vw);background:#fff;border-radius:20px;padding:25px 21px;text-align:center;box-shadow:0 24px 70px rgba(15,23,42,.32)}
 #app-update-popup .update-icon{width:66px;height:66px;margin:0 auto 12px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#dbeafe;color:#1d4ed8;font-size:34px;font-weight:900}
 #app-update-popup h3{margin:0 0 7px;font-size:1.18rem;color:#0f172a}
@@ -1865,7 +1865,7 @@ body:not(.app-logged-in) #view-login{background:radial-gradient(ellipse at 50% 0
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-12-11-login-first-render-v286';
+        const APP_CACHE_VERSION = '2026-12-11-update-after-login-v287';
         const APP_RELEASED_AT = 1796136370954;
         // Remove old automatic-reload parameters without reloading the page.
         try {
@@ -2406,6 +2406,7 @@ body:not(.app-logged-in) #view-login{background:radial-gradient(ellipse at 50% 0
         let appUpdateMonitorTimer = null;
         let pendingHostedVersion = '';
         function showAppUpdatePrompt(version) {
+            if (!currentUser || !document.body.classList.contains('app-logged-in')) return;
             pendingHostedVersion = String(version || 'latest');
             const popup = document.getElementById('app-update-popup');
             if (popup) popup.classList.add('show');
@@ -2444,7 +2445,7 @@ body:not(.app-logged-in) #view-login{background:radial-gradient(ellipse at 50% 0
         }
 
         async function checkForHostedAppUpdate(forceCheck = false) {
-            if (location.protocol === 'file:') return false;
+            if (!currentUser || location.protocol === 'file:') return false;
             const now = Date.now();
             if (!forceCheck && now - lastHostedAppCheckAt < 60000) return false;
             lastHostedAppCheckAt = now;
@@ -2475,6 +2476,7 @@ body:not(.app-logged-in) #view-login{background:radial-gradient(ellipse at 50% 0
             return false;
         }
         async function checkCloudAppRelease() {
+            if (!currentUser) return false;
             try {
                 const release = await firebaseRestReadFresh('dms_app_release');
                 if (release && release.version && String(release.version) !== APP_CACHE_VERSION && Number(release.releasedAt || 0) > APP_RELEASED_AT) {
@@ -3148,6 +3150,11 @@ function clearPrivateSessionData(){
             mustChangeDefaultPassword = false;
             initializedLoginUser = '';
             document.body.classList.remove('app-logged-in');
+            const updatePopup=document.getElementById('app-update-popup');
+            if(updatePopup?.classList.contains('show')){
+                updatePopup.classList.remove('show');
+                document.documentElement.style.removeProperty('overflow');
+            }
 
             // Reset the login screen so a previous failed-login alert
             // never appears automatically after logout.
@@ -5514,8 +5521,6 @@ let firebaseListenersStarted = false;
             const mainApp = document.getElementById('main-app');
             const userBar = document.getElementById('user-info-bar');
             const appNav = document.getElementById('app-nav');
-            // Check code/design updates even while the user is still on the login page.
-            startAppUpdateMonitor();
 
             updateDmsPasskeyControls();
             void resumeDmsSession();
