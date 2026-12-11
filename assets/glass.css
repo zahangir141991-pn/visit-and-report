@@ -718,17 +718,17 @@
   #view-login .dms-signin-logo {
     flex-direction: row;
     justify-content: center;
-    gap: clamp(4px, 1vw, 8px);
+    gap: 0;
   }
   #view-login .dms-signin-logo::after {
     content: "MS" / "";
     font: 800 clamp(1.9rem, 7vw, 3rem)/1 system-ui, sans-serif;
     letter-spacing: -.06em;
-    color: #173b8c;
+    color: #123fd0;
   }
   #app-header h1 {
     font-size: 0 !important;
-    gap: 4px !important;
+    gap: 1px !important;
   }
   #app-header h1::after {
     content: "MS" / "";
