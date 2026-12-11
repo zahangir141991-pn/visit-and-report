@@ -17,7 +17,7 @@
         html[data-dms-restoring] body:not(.app-logged-in) #view-login{display:none!important;visibility:hidden!important}
         html[data-dms-restoring] body:not(.app-logged-in) #dms-session-loading{display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:1rem;text-align:center;color:inherit}
     </style>
-    <meta name="dms-app-version" content="2026-12-11-login-first-frame-v288">
+    <meta name="dms-app-version" content="2026-12-11-attendance-session-fixes-v289">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -1868,8 +1868,8 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-12-11-login-first-frame-v288';
-        const APP_RELEASED_AT = 1796136370954;
+        const APP_CACHE_VERSION = '2026-12-11-attendance-session-fixes-v289';
+        const APP_RELEASED_AT = 1796993622956;
         // Remove old automatic-reload parameters without reloading the page.
         try {
             const cleanUrl=new URL(location.href);
@@ -2467,7 +2467,10 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
                 if (!res.ok) return false;
                 const version = await readHostedAppVersion(res);
                 if (version) verifiedHostedAppVersion = version;
-                if (version && version !== APP_CACHE_VERSION) {
+                const hostedRevision=Number(version?.match(/-v(\d+)$/)?.[1]);
+                const localRevision=Number(APP_CACHE_VERSION.match(/-v(\d+)$/)?.[1]);
+                if (version && version !== APP_CACHE_VERSION &&
+                    (!Number.isFinite(hostedRevision)||!Number.isFinite(localRevision)||hostedRevision>localRevision)) {
                     showAppUpdatePrompt(version);
                     return true;
                 }
@@ -2490,7 +2493,7 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
             return false;
         }
         function announceCurrentAppRelease() {
-            if(!db||!/^https?:$/.test(location.protocol)||['localhost','127.0.0.1','[::1]'].includes(location.hostname)||verifiedHostedAppVersion!==APP_CACHE_VERSION)return;
+            if(!currentUser||!db||!/^https?:$/.test(location.protocol)||['localhost','127.0.0.1','[::1]'].includes(location.hostname)||verifiedHostedAppVersion!==APP_CACHE_VERSION)return;
             try {
                 db.ref('dms_app_release').transaction(current => {
                     if (!current || Number(current.releasedAt || 0) < APP_RELEASED_AT) {
@@ -2972,7 +2975,9 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
                     requestAnimationFrame(() => setTimeout(sync, 0));
                 }
                 // Start network/data libraries only after the app shell is visible.
-                setTimeout(loadPostLoginLibraries, 0);
+                setTimeout(()=>{
+                    if(startupGeneration===appSessionGeneration&&currentUser===user)loadPostLoginLibraries();
+                },0);
                 if(!mustChangeDefaultPassword)startServerUpdatePolling();
                 try {
                     applyPasswordChangeRequirement();
@@ -3147,6 +3152,7 @@ function clearPrivateSessionData(){
             appSessionGeneration++;kycPhotoViewToken++;visitPhotoMemoryCache.clear();kycPhotoRequests.clear();kycAttemptTokens.clear();closeVisitDetails();stopKycShopCamera();clearKycForm();resetSessionFilters();
             closeMobileNav();
             stopServerUpdatePolling();
+            stopAppUpdateMonitor();
             markCurrentLoginOffline();
             lastServerUpdateSignature = '';
             currentUser = null;window.DmsTheme?.signOut();stopPrivateFirebaseSubscriptions();clearPrivateSessionData();syncReportUploadClock();
@@ -7165,7 +7171,7 @@ function openDmsAttendance(){
  if(mustChangeDefaultPassword){alert('আগে Default Password পরিবর্তন করুন।');return;}
  if(location.protocol==='file:'){alert('DMS ও attendance.html একই Hosting-এ খুলুন।');return;}
  closeDmsAttendance();document.documentElement.classList.add('attendance-open');document.getElementById('dms-attendance-shell').classList.add('open');
- document.getElementById('dms-attendance-frame').src='attendance.html?v=246';
+ document.getElementById('dms-attendance-frame').src='attendance.html?v=247';
 }
 window.addEventListener('message',async event=>{
  const frame=document.getElementById('dms-attendance-frame'),shell=document.getElementById('dms-attendance-shell');

@@ -54,7 +54,8 @@ function renderDashboard(){
         String(a.code||a.employeeId).localeCompare(String(b.code||b.employeeId),undefined,{numeric:true,sensitivity:'base'}));
     const index=C.makeIndex(state.records), r=rules(), now=new Date();
     const rowFor=(employee,day)=>C.attendanceRow(employee,day,state.records,{rules:r,index,now});
-    const rows=selected.map(e=>rowFor(e,date));
+    const today=C.today(now), afterNoon=C.timeNow(now)>='12:00';
+    const rows=selected.map(e=>attendanceReportRow(rowFor(e,date),today,afterNoon));
     const count=status=>rows.filter(row=>row.status===status).length;
     const present=count('Present'), absent=count('Absent'), onLeave=count('Leave');
     const selectedIds=new Set(selected.map(employee=>employee.id));
@@ -89,13 +90,13 @@ function renderDashboard(){
         <div class="overview-grid">
             ${overviewRing('Attendance Breakdown',present,'Present',[
                 ['Present',present,'green'],['Absent',absent,'red'],['On Leave',onLeave,'amber'],
-                ['Pending',count('Pending'),'blue'],['Off day',count('Off day'),'neutral'],['Upcoming',count('Upcoming'),'gray']
+                ['Off day',count('Off day'),'neutral'],['Upcoming',count('Upcoming'),'gray']
             ])}
             ${overviewRing('Leave Overview',leaveEntries.reduce((sum,[,value])=>sum+value,0),'Requests',leaveEntries)}
             <section class="panel overview-chart">
                 <div class="panel-heading"><h2>Recent Check-ins</h2></div>
                 <div class="overview-checkins">${recent.length?recent.map(row=>`<div class="overview-checkin">
-                    ${person(row.name,[row.branch,row.first.slice(0,5)].filter(Boolean).join(' · '))}
+                    ${person(row.name,[row.branch,reportPunchTime(row.first)].filter(Boolean).join(' · '))}
                     ${row.lateMinutes?tag('Late','amber'):tag('Present')}
                 </div>`).join(''):'<div class="empty">No check-ins for this date and branch.</div>'}</div>
             </section>
@@ -121,7 +122,7 @@ function attendanceReportRow(row,today,afterNoon){
  if(row.date===today&&!afterNoon)return {...row,status,missingIn:false,missingOut:false};
  return {...row,status};
 }
-function getReport(){let range;if(state.reportMode==='range')range={from:state.from,to:state.to};else range=C.period(state.reportMode,state.reportMode==='monthly'?state.reportMonth+'-01':state.reportDate);const selected=directoryEmployees().filter(e=>(!state.reportBranch||e.branch===state.reportBranch)&&(!state.reportEmployee||e.id===state.reportEmployee)&&[e.name,e.employeeId,e.code,e.branch,e.designation].join(' ').toLowerCase().includes(state.reportSearch.toLowerCase()));const now=new Date(),today=C.today(now),afterNoon=C.timeNow(now)>='12:00';let rows=C.buildReport(selected,state.records,range.from,range.to,{now,includeNotScheduled:true}).map(row=>attendanceReportRow(row,today,afterNoon));rows=rows.filter(r=>!state.reportStatus||state.reportStatus==='Late'?(!state.reportStatus||r.lateMinutes>0):state.reportStatus==='Early'?r.earlyMinutes>0:state.reportStatus==='Missing'?r.missingIn||r.missingOut:r.status===state.reportStatus);const summary=C.summarize(rows);return {...range,rows,summary,employeeCount:summary.length};}
+function getReport(){let range;if(state.reportMode==='range')range={from:state.from,to:state.to};else range=C.period(state.reportMode,state.reportMode==='monthly'?state.reportMonth+'-01':state.reportDate);const selected=employees().filter(e=>(!e.deleted||(C.validDate(e.inactiveFrom)&&range.from<e.inactiveFrom))&&(!state.reportBranch||e.branch===state.reportBranch)&&(!state.reportEmployee||e.id===state.reportEmployee)&&[e.name,e.employeeId,e.code,e.branch,e.designation].join(' ').toLowerCase().includes(state.reportSearch.toLowerCase()));const archived=new Set(selected.filter(e=>e.deleted).map(e=>e.id));const now=new Date(),today=C.today(now),afterNoon=C.timeNow(now)>='12:00';let rows=C.buildReport(selected,state.records,range.from,range.to,{now,includeNotScheduled:true}).filter(row=>row.status!=='Not scheduled'||!archived.has(row.employee)).map(row=>attendanceReportRow(row,today,afterNoon));rows=rows.filter(r=>!state.reportStatus||state.reportStatus==='Late'?(!state.reportStatus||r.lateMinutes>0):state.reportStatus==='Early'?r.earlyMinutes>0:state.reportStatus==='Missing'?r.missingIn||r.missingOut:r.status===state.reportStatus);const summary=C.summarize(rows);return {...range,rows,summary,employeeCount:summary.length};}
 const reportSummaryHeaders=['Employee','Designation','Working days','Present','Absent','Leave','Late days','Early out','Missing punches','Work duration','Late minutes','Late out'];
 const summaryCells=r=>[person(r.name,r.employeeId+' · '+r.branch),E(r.designation||'—'),r.workingDays,r.present,r.absent,r.leave,r.late,r.early,r.missing,C.formatMinutes(r.workMinutes),r.lateMinutes+'m',C.formatMinutes(r.overtimeMinutes)];
 function reportControls(){return '<div class="filters"><div class="segmented">'+[['daily','Daily'],['weekly','Weekly'],['monthly','Monthly'],['range','Date range']].map(([value,label])=>button(label,'report-mode','data-value="'+value+'"',state.reportMode===value?'active':'')).join('')+'</div>'+(state.reportMode==='range'?'<input aria-label="Start date" id="report-from" type="date" value="'+state.from+'"><span>to</span><input aria-label="End date" id="report-to" type="date" value="'+state.to+'">':state.reportMode==='monthly'?'<input id="report-month" aria-label="Report month" type="month" value="'+state.reportMonth+'">':'<input id="report-date" aria-label="Report date" type="date" value="'+state.reportDate+'">')+'<span class="spacer"></span><div class="segmented">'+button('Detailed','report-view','data-value="detail"',state.reportView==='detail'?'active':'')+button('Summary','report-view','data-value="summary"',state.reportView==='summary'?'active':'')+'</div></div><div class="filters"><input id="report-search" type="search" aria-label="Search attendance" placeholder="Search employee / ID" value="'+E(state.reportSearch)+'"><select id="report-branch" aria-label="Report branch">'+options(branches(),state.reportBranch,'All branches')+'</select><select id="report-employee" aria-label="Report employee">'+options(directoryEmployees().map(e=>[e.id,e.name]),state.reportEmployee,'All employees')+'</select><select id="report-status" aria-label="Attendance status">'+options(['Present','Absent','Leave','Off day','Upcoming','Late','Early','Missing'],state.reportStatus,'All statuses')+'</select></div>'}
