@@ -15,7 +15,7 @@
         html[data-dms-restoring] body:not(.app-logged-in) #view-login{display:none!important;visibility:hidden!important}
         html[data-dms-restoring] body:not(.app-logged-in) #dms-session-loading{display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:1rem;text-align:center;color:inherit}
     </style>
-    <meta name="dms-app-version" content="2026-12-11-passkey-dashboard-v284">
+    <meta name="dms-app-version" content="2026-12-11-passkey-first-paint-v285">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -1788,7 +1788,7 @@ body.app-logged-in #view-login{display:none!important}
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-12-11-passkey-dashboard-v284';
+        const APP_CACHE_VERSION = '2026-12-11-passkey-first-paint-v285';
         const APP_RELEASED_AT = 1796136370954;
         // Remove old automatic-reload parameters without reloading the page.
         try {
@@ -2119,15 +2119,13 @@ body.app-logged-in #view-login{display:none!important}
                 userAgent:String(navigator.userAgent||'').slice(0,220)
             }));
         }
-        async function establishDmsFirebaseSession(user,verification,{waitForDatabase=true}={}){
-            const [result]=await Promise.all([
-                verification,
-                (async () => {
-                    await ensureFirebaseSdk({authOnly: true});
-                    await dmsSignOutPromise;
-                    await firebase.auth().setPersistence(firebase.auth.Auth.Persistence.SESSION);
-                })()
-            ]);
+        async function prepareDmsFirebaseSession(){
+            await ensureFirebaseSdk({authOnly:true});
+            await dmsSignOutPromise;
+            await firebase.auth().setPersistence(firebase.auth.Auth.Persistence.SESSION);
+        }
+        async function establishDmsFirebaseSession(user,verification,{waitForDatabase=true,preparation}={}){
+            const [result]=await Promise.all([verification,preparation ?? prepareDmsFirebaseSession()]);
             if(result.userId!==user||typeof result.token!=='string'||!result.token)throw Error('Login identity verification failed');
             const [verified, services] = await Promise.allSettled([
                 firebase.auth().signInWithCustomToken(result.token),
@@ -2723,12 +2721,16 @@ body.app-logged-in #view-login{display:none!important}
                     import('./assets/dms-passkey-browser.mjs'),
                     authServerRequest('/passkey/login/start',{userId:user})
                 ]);
-                const response=await startAuthentication({optionsJSON:options});
+                const biometricResponse=startAuthentication({optionsJSON:options});
+                const preparation=prepareDmsFirebaseSession();
+                // The device prompt can be cancelled before Firebase preparation settles.
+                preparation.catch(() => {});
+                const response=await biometricResponse;
                 const result=await establishDmsFirebaseSession(user,authServerRequest('/passkey/login/finish',{
                     userId:user,response,deviceId:getDeviceId(),deviceLabel:getDeviceLabel(),
                     userAgent:String(navigator.userAgent||'').slice(0,220)
-                }),{waitForDatabase:false});
-                enterDmsSession(user,result.forceChange===true,result.loginAudit||null);
+                }),{waitForDatabase:false,preparation});
+                enterDmsSession(user,result.forceChange===true,result.loginAudit||null,undefined,{deferStartup:true});
             }catch(error){
                 showLoginAlert(error.name==='NotAllowedError'?'Passkey সাইন-ইন বাতিল হয়েছে।':error.message,'error');
             }finally{
@@ -2798,7 +2800,7 @@ body.app-logged-in #view-login{display:none!important}
             finally{loginInProgress=false;if(loginButton){loginButton.disabled=false;if(loginLabel)loginLabel.textContent='Login';}}
         }
 
-        function enterDmsSession(user,forceChange,audit,deadline){
+        function enterDmsSession(user,forceChange,audit,deadline,{deferStartup=false}={}){
             appSessionGeneration++;
             currentUser=user;
             resumedDmsSession=deadline!==undefined;
@@ -2865,12 +2867,18 @@ body.app-logged-in #view-login{display:none!important}
                 updateVisitMenuForRole();
                 updateMorningMenuAccess();
 
-                // Non-critical UI/data startup: one failure must not log the user back out.
-                try { setupReportTypeFilter(); } catch (e) {}
-                try { renderNotices(); } catch (e) {}
-                try { initApp(); } catch (e) {
-                    console.error('App initialization error after login:', e);
-                }
+                // Give the verified passkey session a paint before processing report caches.
+                const startupGeneration=appSessionGeneration;
+                const initializeDashboard=()=>{
+                    if(startupGeneration!==appSessionGeneration||currentUser!==user)return;
+                    try { setupReportTypeFilter(); } catch (e) {}
+                    try { renderNotices(); } catch (e) {}
+                    try { initApp(); } catch (e) {
+                        console.error('App initialization error after login:', e);
+                    }
+                };
+                if(deferStartup)requestAnimationFrame(()=>setTimeout(initializeDashboard,0));
+                else initializeDashboard();
                 if (!mustChangeDefaultPassword) {
                     const generation = appSessionGeneration;
                     const sync = () => {
