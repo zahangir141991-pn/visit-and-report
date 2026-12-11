@@ -17,7 +17,7 @@
         html[data-dms-restoring] body:not(.app-logged-in) #view-login{display:none!important;visibility:hidden!important}
         html[data-dms-restoring] body:not(.app-logged-in) #dms-session-loading{display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:1rem;text-align:center;color:inherit}
     </style>
-    <meta name="dms-app-version" content="2026-12-11-fullscreen-login-v292">
+    <meta name="dms-app-version" content="2026-12-11-login-scroll-boundary-v293">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -1132,17 +1132,27 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
 @media screen {
   html:has(body:not(.app-logged-in)),
   body:not(.app-logged-in) {
-    scrollbar-width: none;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
   }
-  html:has(body:not(.app-logged-in))::-webkit-scrollbar,
-  body:not(.app-logged-in)::-webkit-scrollbar {
-    display: none;
+  body:not(.app-logged-in) {
+    min-height: 0 !important;
   }
   html body:not(.app-logged-in) #view-login {
     width: 100%;
-    min-height: 100vh;
-    min-height: 100dvh;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    align-items: safe center;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: none;
+    scrollbar-width: none;
     overflow-wrap: anywhere;
+  }
+  #view-login::-webkit-scrollbar {
+    display: none;
   }
   #view-login .dms-signin {
     padding-inline: clamp(4px, 5vw, 32px);
@@ -1910,8 +1920,8 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-12-11-fullscreen-login-v292';
-        const APP_RELEASED_AT = 1797000683855;
+        const APP_CACHE_VERSION = '2026-12-11-login-scroll-boundary-v293';
+        const APP_RELEASED_AT = 1797001086796;
         // Remove old automatic-reload parameters without reloading the page.
         try {
             const cleanUrl=new URL(location.href);
