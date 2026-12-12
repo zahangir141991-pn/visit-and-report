@@ -352,3 +352,25 @@
   display:none!important;
  }
 }
+
+/* Let column names wrap without overlapping the sort indicator. */
+@media screen {
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table thead th .table-sort-btn {
+  justify-content:center;
+  gap:3px;
+  height:auto;
+  white-space:normal!important;
+ }
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table thead th .table-sort-btn > span:first-child {
+  flex:0 1 auto;
+  min-width:0;
+  white-space:normal!important;
+  overflow-wrap:break-word;
+  overflow-wrap:anywhere;
+ }
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table thead th .table-sort-btn > .table-sort-state {
+  position:static;
+  flex:0 0 auto;
+  transform:none!important;
+ }
+}
