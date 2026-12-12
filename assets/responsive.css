@@ -100,7 +100,7 @@
  #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table tbody td{color:#172d48!important;font-weight:550!important;background:#fff!important;border-color:#c7d5e6!important}
  #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table tbody tr:nth-child(even) td{background:#edf3fa!important}
  #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table tbody tr:hover td{background:#dfecfc!important}
- #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table tbody tr.zero-b2b-row td{background:#fff8da!important;color:#563c09!important;font-weight:650!important;border-color:#e6d8a4!important}
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table tbody tr.zero-b2b-row td{background:#fff8da!important;color:#563c09!important;font-weight:650!important;border-color:var(--report-grid-line, rgba(95, 111, 131, .10))!important}
  #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table tbody tr.zero-b2b-row:hover td{background:#fff0b5!important}
  .report-floating-head{background:#16365b;border-color:#416080}.report-floating-head th{background:#16365b!important;color:#fff!important;border-right-color:#416080}.report-floating-head th :is(button,span){color:#fff!important;font-weight:700!important}.report-floating-head .table-sort-state{color:#bce0ff!important}
  #main-app .kyc-truncate,#main-app table.reports-table a{color:#174e90;font-weight:600}
