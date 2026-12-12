@@ -268,3 +268,62 @@
 #view-login .dms-password-actions #dms-passkey-login:active:not(:disabled) {
  background:linear-gradient(145deg,rgba(255,255,255,.78),rgba(207,225,249,.35));
 }
+
+/* Size report columns by their purpose, even when roles hide the DSO column. */
+@media screen {
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table {
+  width:100%!important;
+  min-width:0!important;
+  table-layout:fixed!important;
+ }
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table :is(th,td) {
+  box-sizing:border-box;
+ }
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table .report-amount-col {
+  width:92px!important;
+  min-width:0!important;
+ }
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table .report-type-col {
+  width:76px!important;
+  min-width:0!important;
+ }
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table td:is(.report-type-col,.report-amount-col) {
+  white-space:normal;
+  overflow-wrap:anywhere;
+  overflow:hidden;
+ }
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table .table-sort-btn {
+  box-sizing:border-box;
+  padding-inline:2px!important;
+  min-width:0;
+ }
+}
+
+@media screen and (max-width:767px) {
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table {
+  --dso-width:78px;
+  --agent-width:92px;
+  --name-width:112px;
+ }
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table .dso-col {
+  width:var(--dso-width)!important;
+  min-width:var(--dso-width)!important;
+  max-width:var(--dso-width)!important;
+ }
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table .agent-col {
+  width:var(--agent-width)!important;
+  min-width:var(--agent-width)!important;
+  max-width:var(--agent-width)!important;
+ }
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table .agent-name-col {
+  width:var(--name-width)!important;
+  min-width:var(--name-width)!important;
+  max-width:var(--name-width)!important;
+ }
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table .report-amount-col {
+  width:82px!important;
+ }
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table :is(th,td) {
+  padding-inline:4px!important;
+ }
+}
