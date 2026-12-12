@@ -331,8 +331,8 @@
 /* Keep the original, sortable header visible within the report scroll area. */
 @media screen {
  #main-app :is(#view-morning-report,#view-afternoon-report) .morning-table-wrap {
-  max-height:clamp(10rem, 65vh, 46rem)!important;
-  max-height:clamp(10rem, 65dvh, 46rem)!important;
+  max-height:max(8rem, calc(100vh - 60px))!important;
+  max-height:max(8rem, calc(100dvh - 60px))!important;
   overflow-y:auto!important;
  }
  #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table {
@@ -372,5 +372,47 @@
   position:static;
   flex:0 0 auto;
   transform:none!important;
+ }
+}
+
+/* Compact report grid with translucent neutral borders. */
+@media screen {
+ #main-app :is(#view-morning-report,#view-afternoon-report) .morning-table-wrap {
+  --report-grid-line:rgba(115, 122, 132, .32);
+  border-color:var(--report-grid-line)!important;
+ }
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table {
+  width:min(100%, 60rem)!important;
+ }
+ #main-app #view-afternoon-report .enhanced-report-table {
+  width:min(100%, 51rem)!important;
+ }
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table :is(thead,tbody) tr > :is(th,td) {
+  border-color:var(--report-grid-line)!important;
+  padding:3px 4px!important;
+  line-height:1.2!important;
+  height:auto;
+  min-height:0;
+ }
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table thead th .table-sort-btn {
+  min-height:24px;
+  padding-block:2px!important;
+ }
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table .report-type-col {
+  width:68px!important;
+ }
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table .report-amount-col {
+  width:78px!important;
+ }
+}
+
+@media screen and (max-width:767px) {
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table {
+  --dso-width:70px;
+  --agent-width:88px;
+  --name-width:104px;
+ }
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table .report-amount-col {
+  width:73px!important;
  }
 }
