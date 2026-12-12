@@ -334,6 +334,7 @@
   max-height:max(8rem, calc(100vh - 60px))!important;
   max-height:max(8rem, calc(100dvh - 60px))!important;
   overflow-y:auto!important;
+  isolation:isolate;
  }
  #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table {
   border-collapse:separate;
@@ -342,11 +343,15 @@
  #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table thead th {
   position:sticky!important;
   top:0!important;
-  z-index:6!important;
+  z-index:12!important;
+  background:var(--glass-table-head, #e5edf6)!important;
+  box-shadow:0 2px 0 rgba(100, 116, 139, .22);
+  vertical-align:middle;
  }
  #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table thead th.agent-name-col {
   left:0!important;
-  z-index:7!important;
+  z-index:13!important;
+  box-shadow:2px 0 0 rgba(100, 116, 139, .22), 0 2px 0 rgba(100, 116, 139, .22)!important;
  }
  .report-floating-head {
   display:none!important;
