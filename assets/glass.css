@@ -103,28 +103,17 @@
     background: #e6d4c1;
   }
 
-  #main-app table.reports-table tbody td,
-  #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table tbody td {
+  #main-app table.reports-table tbody td {
     background: #ffffff79 !important;
     border-color: var(--glass-line) !important;
   }
 
-  #main-app table.reports-table tbody tr:nth-child(even) td,
-  #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table tbody tr:nth-child(even) td {
+  #main-app table.reports-table tbody tr:nth-child(even) td {
     background: #eadccd8f !important;
   }
 
-  #main-app table.reports-table tbody tr:hover td,
-  #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table tbody tr:hover td {
+  #main-app table.reports-table tbody tr:hover td {
     background: #e6d4c1 !important;
-  }
-
-  #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table tbody tr > :is(.dso-col,.agent-col,.agent-name-col) {
-    background: #f7eee4 !important;
-  }
-
-  #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table tbody tr:nth-child(even) > :is(.dso-col,.agent-col,.agent-name-col) {
-    background: #f0e3d5 !important;
   }
 
   :root {
@@ -743,16 +732,16 @@
     --report-row-text: #fff;
   }
 
-  html #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table tbody tr:nth-child(n) > td {
+  html #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table.morning-table tbody tr:nth-child(n) > td {
     background: var(--report-row) !important;
     color: var(--report-row-text) !important;
   }
 
-  html #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table tbody tr:nth-child(even) > td {
+  html #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table.morning-table tbody tr:nth-child(even) > td {
     background: var(--report-row-alt) !important;
   }
 
-  html #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table tbody tr:nth-child(n):hover > td {
+  html #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table.morning-table tbody tr:nth-child(n):hover > td {
     background: var(--report-row-hover) !important;
   }
 }
