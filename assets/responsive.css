@@ -342,7 +342,7 @@
  }
  #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table thead th {
   position:sticky!important;
-  top:0!important;
+  top:var(--report-sticky-top, 0px)!important;
   z-index:12!important;
   background:var(--glass-table-head, #e5edf6)!important;
   box-shadow:0 2px 0 rgba(100, 116, 139, .22);
