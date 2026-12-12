@@ -327,3 +327,28 @@
   padding-inline:4px!important;
  }
 }
+
+/* Keep the original, sortable header visible within the report scroll area. */
+@media screen {
+ #main-app :is(#view-morning-report,#view-afternoon-report) .morning-table-wrap {
+  max-height:clamp(10rem, 65vh, 46rem)!important;
+  max-height:clamp(10rem, 65dvh, 46rem)!important;
+  overflow-y:auto!important;
+ }
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table {
+  border-collapse:separate;
+  border-spacing:0;
+ }
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table thead th {
+  position:sticky!important;
+  top:0!important;
+  z-index:6!important;
+ }
+ #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table thead th.agent-name-col {
+  left:0!important;
+  z-index:7!important;
+ }
+ .report-floating-head {
+  display:none!important;
+ }
+}
