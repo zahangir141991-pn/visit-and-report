@@ -127,14 +127,6 @@
     background: #f0e3d5 !important;
   }
 
-  #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table tbody tr.zero-b2b-row td {
-    background: #fff4d3 !important;
-  }
-
-  #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table tbody tr.zero-b2b-row:hover td {
-    background: #ffecb4 !important;
-  }
-
   :root {
     --dms-reading-font: "Segoe UI", "Nirmala UI", "Noto Sans Bengali", system-ui, sans-serif;
   }
@@ -469,11 +461,6 @@
     background: var(--dark-row-alt) !important;
   }
 
-  html[data-dms-theme="dark"] #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table tbody tr.zero-b2b-row td {
-    background: #40321e !important;
-    color: #ffe2a4 !important;
-  }
-
   html[data-dms-theme="dark"] #main-app table tbody tr:hover > td,
   html[data-dms-theme="dark"] .workspace table tbody tr:hover > td {
     background: var(--dark-row-hover) !important;
@@ -737,5 +724,35 @@
   }
   @media (max-height: 500px) {
     #view-login .dms-signin-logo::after { font-size: 2rem; }
+  }
+}
+
+/* Use the same neutral row colors throughout both reports. */
+@media screen {
+  #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table {
+    --report-row: #fff;
+    --report-row-alt: #f1f4f8;
+    --report-row-hover: #e5edf6;
+    --report-row-text: #17243b;
+  }
+
+  html[data-dms-theme="dark"] #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table {
+    --report-row: var(--dark-row);
+    --report-row-alt: var(--dark-row-alt);
+    --report-row-hover: var(--dark-row-hover);
+    --report-row-text: #fff;
+  }
+
+  html #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table tbody tr:nth-child(n) > td {
+    background: var(--report-row) !important;
+    color: var(--report-row-text) !important;
+  }
+
+  html #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table tbody tr:nth-child(even) > td {
+    background: var(--report-row-alt) !important;
+  }
+
+  html #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table tbody tr:nth-child(n):hover > td {
+    background: var(--report-row-hover) !important;
   }
 }
