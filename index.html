@@ -1,3 +1,6 @@
+---
+layout: null
+---
 <!DOCTYPE html>
 <html lang="bn">
 <head>
@@ -17,16 +20,17 @@
         html[data-dms-restoring] body:not(.app-logged-in) #view-login{display:none!important;visibility:hidden!important}
         html[data-dms-restoring] body:not(.app-logged-in) #dms-session-loading{display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:1rem;text-align:center;color:inherit}
     </style>
-    <meta name="dms-app-version" content="2026-12-11-login-scroll-boundary-v293">
+    <meta name="dms-app-version" content="2026-12-12-automatic-release-v294">
+    <meta name="dms-build-revision" content="{{ site.github.build_revision }}">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://visit-report-ea224-default-rtdb.firebaseio.com https://*.firebaseio.com wss://*.firebaseio.com https://*.googleapis.com https://nominatim.openstreetmap.org https://dms-attendance-login.zahangir-ithome.workers.dev; img-src 'self' data: blob: https://*.tile.openstreetmap.org; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DMS</title>
-    <script src="assets/theme.js?v=219"></script>
-    <link rel="stylesheet" href="assets/glass.css?v=242">
-    <script defer src="assets/secure-data.js?v=166"></script>
+    <script src="assets/theme.js?v=219&amp;build={{ site.github.build_revision }}"></script>
+    <link rel="stylesheet" href="assets/glass.css?v=242&amp;build={{ site.github.build_revision }}">
+    <script defer src="assets/secure-data.js?v=166&amp;build={{ site.github.build_revision }}"></script>
     
     <link rel="preconnect" href="https://www.gstatic.com">
     <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
@@ -907,7 +911,7 @@ body:has(#view-kyc-status.active) #app-copyright,body:has(#view-kyc-status.activ
 <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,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">
 <link rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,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">
 <meta name="theme-color" content="#2563eb">
-<link rel="stylesheet" href="assets/responsive.css?v=220">
+<link rel="stylesheet" href="assets/responsive.css?v=220&amp;build={{ site.github.build_revision }}">
 <style>
 #view-monthly-performance .perf-metric-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 38px;align-items:stretch;gap:4px 10px;min-width:0;max-width:100%}
 #view-monthly-performance .perf-metric-actions label{grid-column:1/-1}
@@ -936,7 +940,7 @@ body:has(#view-kyc-status.active) #app-copyright,body:has(#view-kyc-status.activ
 .uploads-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px;margin-bottom:16px}
 .uploads-detail{text-align:left;margin-bottom:10px}.uploads-detail summary{font-weight:700;cursor:pointer;padding:5px 0}
 .uploads-detail[open] summary{margin-bottom:12px}
-</style><link rel="stylesheet" href="assets/executive-dashboard.css?v=241">
+</style><link rel="stylesheet" href="assets/executive-dashboard.css?v=241&amp;build={{ site.github.build_revision }}">
 <style>#view-kyc-status .kyc-table td.kyc-collection-date{white-space:nowrap!important;word-break:normal!important;overflow-wrap:normal!important;min-width:88px}</style>
 <style id="kyc-compact-cells">
 @media(min-width:768px){
@@ -967,7 +971,7 @@ body:has(#view-kyc-status.active) #app-copyright,body:has(#view-kyc-status.activ
  #view-dashboard .executive-kpis span{font-size:10px}
 }
 </style>
-<link rel="stylesheet" href="feedback/visit-feedback.css?v=186">
+<link rel="stylesheet" href="feedback/visit-feedback.css?v=186&amp;build={{ site.github.build_revision }}">
 <style id="login-panel-fix">
 /* AUTH UI STATE
    - Before login: login panel ONLY.
@@ -1212,14 +1216,6 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
     <div class="reason-icon">!</div>
     <h3 class="reason-title">Submit হয়নি</h3>
     <p class="reason-message" id="submit-reason-message"></p>
-  </div>
-</div>
-<div id="app-update-popup" role="dialog" aria-modal="true" aria-labelledby="app-update-title">
-  <div class="update-card">
-    <div class="update-icon" aria-hidden="true">↻</div>
-    <h3 id="app-update-title">নতুন App Update পাওয়া গেছে</h3>
-    <p>নতুন version ব্যবহার করা বাধ্যতামূলক। App চালু রাখতে এখনই Update করুন।</p>
-    <div class="update-actions"><button type="button" id="app-update-now" onclick="installLatestApp()">Update App</button></div>
   </div>
 </div>
 <div id="live-update-toast" role="status" aria-live="polite">নতুন data update হয়েছে ✓</div>
@@ -1920,9 +1916,8 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
         // short-lived fallback so old/stale data is automatically
         // removed instead of being shown indefinitely.
         // ----------------------------------------------------
-        const APP_CACHE_VERSION = '2026-12-11-login-scroll-boundary-v293';
-        const APP_RELEASED_AT = 1797001086796;
-        // Remove old automatic-reload parameters without reloading the page.
+        const APP_CACHE_VERSION = '2026-12-12-automatic-release-v294';
+                // Remove old automatic-reload parameters without reloading the page.
         try {
             const cleanUrl=new URL(location.href);
             if(cleanUrl.searchParams.has('_apprefresh')||cleanUrl.searchParams.has('_appcheck')){
@@ -2454,127 +2449,77 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
         async function loadAdminLatestLoginAlert(){if(!db||String(currentUser)!=='admin')return;try{const generation=appSessionGeneration,snap=await db.ref('admin_login_alerts').limitToLast(1).once('value');if(generation!==appSessionGeneration||String(currentUser)!=='admin')return;let latest=null;snap.forEach(c=>{latest=c.val()||{};});if(latest&&String(latest.userId||'')!=='admin'){const box=document.getElementById('admin-multi-device-alert');if(box){box.textContent='⚠️ '+String(latest.userId||'User')+' একাধিক active device থেকে login করেছে। সর্বশেষ: '+String(latest.deviceLabel||latest.deviceId||'Unknown')+' · '+String(latest.loginTime||'');box.style.display='block';}}}catch(e){}}
         function startAdminLoginMonitoring(){if(!db||String(currentUser)!=='admin')return;if(!adminLoginRefreshTimer)adminLoginRefreshTimer=setInterval(()=>{if(String(currentUser)==='admin'&&document.getElementById('view-login-info')?.classList.contains('active'))loadAdminLoginInfo();},30000);if(!adminLoginAlertRef){adminLoginAlertRef=db.ref('admin_login_alerts').limitToLast(1);const watched=adminLoginAlertRef;watched.once('value').then(initial=>{if(String(currentUser)!=='admin'||adminLoginAlertRef!==watched)return;let latest=0;initial.forEach(c=>{latest=Math.max(latest,Number((c.val()||{}).createdAt||0));});adminLoginAlertRef.on('child_added',snap=>{if(String(currentUser)!=='admin')return;const a=snap.val()||{};if(Number(a.createdAt||0)<=latest||String(a.userId||'')==='admin')return;const box=document.getElementById('admin-multi-device-alert'),msg='⚠️ '+String(a.userId||'User')+' অন্য device থেকে login করেছে। Device: '+String(a.deviceLabel||a.deviceId||'Unknown')+' · '+String(a.loginTime||'');if(box){box.textContent=msg;box.style.display='block';}alert(msg);});}).catch(()=>{});}}
 
-        // App code/design updates are mandatory. Live data continues updating
-        // without a reload, while a newer deployed app locks the UI until updated.
-        let lastHostedAppCheckAt = 0;
-        let verifiedHostedAppVersion='';
-        let appUpdateMonitorTimer = null;
-        let pendingHostedVersion = '';
-        function showAppUpdatePrompt(version) {
-            if (!currentUser || !document.body.classList.contains('app-logged-in')) return;
-            pendingHostedVersion = String(version || 'latest');
-            const popup = document.getElementById('app-update-popup');
-            if (popup) popup.classList.add('show');
-            document.documentElement.style.overflow = 'hidden';
-        }
-        async function installLatestApp() {
-            const button = document.getElementById('app-update-now');
-            if (button) { button.disabled = true; button.textContent = 'Updating...'; }
-            try { if ('caches' in window) await caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))); } catch (_) {}
-            try { if ('serviceWorker' in navigator) await navigator.serviceWorker.getRegistrations().then(list => Promise.all(list.map(r => r.unregister()))); } catch (_) {}
-            const url = new URL(location.href);
-            url.searchParams.delete('_appcheck');
-            url.searchParams.set('_apprefresh', Date.now().toString());
-            location.replace(url.toString());
-        }
-        async function readHostedAppVersion(response) {
-            const versionPattern = /<meta\s+name=["']dms-app-version["']\s+content=["']([^"']+)["']/i;
-            const legacyPattern = /const\s+APP_CACHE_VERSION\s*=\s*['"]([^'"]+)['"]/;
-            if (!response.body?.getReader) {
-                const html = await response.text();
-                return (html.match(versionPattern) || html.match(legacyPattern))?.[1];
-            }
-            const reader = response.body.getReader();
-            const decoder = new TextDecoder();
-            let html = '';
-            try {
-                while (true) {
-                    const {value, done} = await reader.read();
-                    html += decoder.decode(value, {stream: !done});
-                    const version = html.match(versionPattern)?.[1];
-                    if (version || done) return version || html.match(legacyPattern)?.[1];
-                }
-            } finally {
-                reader.cancel().catch(() => {});
+        // Check the deployed Pages revision independently of Firebase and login.
+        const deployedRevision = document.querySelector('meta[name="dms-build-revision"]')?.content;
+        const releaseCheckInterval = 15000;
+        const releaseRevisionPattern = /^[a-f0-9]{40}$/;
+        const editedReleaseViews = new WeakSet();
+        let lastReleaseCheck = -Infinity;
+        let releaseCheckInProgress = false;
+        let releaseReloadStarted = false;
+
+        function rememberReleaseEdits(event) {
+            const input = event.target;
+            if (!event.isTrusted || !input.matches?.('input, textarea, select')) return;
+            const view = input.closest('.page[id^="view-"]');
+            if (view && (input.form || input.type === 'file' || view.matches('#view-login,#view-change-pass,#view-form,#view-kyc-collection'))) {
+                editedReleaseViews.add(view);
             }
         }
 
-        async function checkForHostedAppUpdate(forceCheck = false) {
-            if (!currentUser || location.protocol === 'file:') return false;
+        function canReloadForRelease() {
+            if (document.hidden || !navigator.onLine || loginInProgress) return false;
+            const activeView = currentUser
+                ? document.querySelector('#main-app .page.active')
+                : document.getElementById('view-login');
+            return !activeView || !editedReleaseViews.has(activeView);
+        }
+
+        async function checkForHostedAppUpdate() {
             const now = Date.now();
-            if (!forceCheck && now - lastHostedAppCheckAt < 60000) return false;
-            lastHostedAppCheckAt = now;
-            const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-            const timeoutId = controller ? setTimeout(() => controller.abort(), 2500) : null;
+            if (!releaseRevisionPattern.test(deployedRevision) || releaseCheckInProgress || releaseReloadStarted
+                || now - lastReleaseCheck < releaseCheckInterval || !canReloadForRelease()) return;
+            releaseCheckInProgress = true;
+            lastReleaseCheck = now;
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 5000);
             try {
+                const options = {cache:'no-store', signal:controller.signal};
+                const response = await fetch(new URL('./release.json', location.href), options);
+                if (!response.ok) return;
+                const {revision} = await response.json();
+                if (!releaseRevisionPattern.test(revision) || revision === deployedRevision) return;
+
                 const url = new URL(location.href);
-                url.searchParams.delete('_apprefresh');
-                url.searchParams.set('_appcheck', Date.now().toString());
-                const res = await fetch(url.toString(), {
-                    cache:'no-store',
-                    credentials:'same-origin',
-                    headers:{'Cache-Control':'no-cache'},
-                    signal: controller ? controller.signal : undefined
-                });
-                if (!res.ok) return false;
-                const version = await readHostedAppVersion(res);
-                if (version) verifiedHostedAppVersion = version;
-                const hostedRevision=Number(version?.match(/-v(\d+)$/)?.[1]);
-                const localRevision=Number(APP_CACHE_VERSION.match(/-v(\d+)$/)?.[1]);
-                if (version && version !== APP_CACHE_VERSION &&
-                    (!Number.isFinite(hostedRevision)||!Number.isFinite(localRevision)||hostedRevision>localRevision)) {
-                    showAppUpdatePrompt(version);
-                    return true;
-                }
-            } catch (e) {
-                if (!e || e.name !== 'AbortError') console.warn('App update check skipped:', e);
+                url.searchParams.set('_apprefresh', revision);
+                const page = await fetch(url, options);
+                if (!page.ok) return;
+                const html = await page.text();
+                const servedRevision = html.match(/<meta name="dms-build-revision" content="([a-f0-9]{40})">/)?.[1];
+                if (servedRevision !== revision || !canReloadForRelease()) return;
+                releaseReloadStarted = true;
+                location.replace(url.href);
+            } catch (_) {
+                // Retry when the app is visible and the connection is available.
             } finally {
-                if (timeoutId) clearTimeout(timeoutId);
+                clearTimeout(timeout);
+                releaseCheckInProgress = false;
             }
-            return false;
         }
-        async function checkCloudAppRelease() {
-            if (!currentUser) return false;
-            try {
-                const release = await firebaseRestReadFresh('dms_app_release');
-                if (release && release.version && String(release.version) !== APP_CACHE_VERSION && Number(release.releasedAt || 0) > APP_RELEASED_AT) {
-                    showAppUpdatePrompt(release.version);
-                    return true;
-                }
-            } catch (_) {}
-            return false;
+
+        if (releaseRevisionPattern.test(deployedRevision)) {
+            document.addEventListener('input', rememberReleaseEdits, true);
+            document.addEventListener('change', rememberReleaseEdits, true);
+            document.addEventListener('reset', event => {
+                const view = event.target.closest('.page[id^="view-"]');
+                if (view) editedReleaseViews.delete(view);
+            });
+            window.addEventListener('online', checkForHostedAppUpdate);
+            window.addEventListener('focus', checkForHostedAppUpdate);
+            document.addEventListener('visibilitychange', checkForHostedAppUpdate);
+            window.addEventListener('load', checkForHostedAppUpdate, {once:true});
+            setInterval(checkForHostedAppUpdate, releaseCheckInterval);
         }
-        function announceCurrentAppRelease() {
-            if(!currentUser||!db||!/^https?:$/.test(location.protocol)||['localhost','127.0.0.1','[::1]'].includes(location.hostname)||verifiedHostedAppVersion!==APP_CACHE_VERSION)return;
-            try {
-                db.ref('dms_app_release').transaction(current => {
-                    if (!current || Number(current.releasedAt || 0) < APP_RELEASED_AT) {
-                        return {version: APP_CACHE_VERSION, releasedAt: APP_RELEASED_AT};
-                    }
-                    return;
-                }).catch(()=>{});
-            } catch (_) {}
-        }
-        function handleMandatoryUpdateCheck() {
-            checkForHostedAppUpdate(true).then(()=>announceCurrentAppRelease());
-            checkCloudAppRelease();
-        }
-        function startAppUpdateMonitor() {
-            if (appUpdateMonitorTimer) clearInterval(appUpdateMonitorTimer);
-            setTimeout(handleMandatoryUpdateCheck, 500);
-            setTimeout(announceCurrentAppRelease, 2500);
-            appUpdateMonitorTimer = setInterval(() => {
-                checkForHostedAppUpdate(false);
-                checkCloudAppRelease();
-            }, 30000);
-        }
-        function stopAppUpdateMonitor() {
-            if (appUpdateMonitorTimer) clearInterval(appUpdateMonitorTimer);
-            appUpdateMonitorTimer = null;
-        }
-        window.addEventListener('online', handleMandatoryUpdateCheck);
-        window.addEventListener('focus', handleMandatoryUpdateCheck);
-        document.addEventListener('visibilitychange', () => { if (!document.hidden) handleMandatoryUpdateCheck(); });
         let liveUpdateToastTimer = null;
         function showLiveUpdateToast(message,type='success') {
             const toast = document.getElementById('live-update-toast');
@@ -2855,7 +2800,7 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
             if(passwordButton)passwordButton.disabled=true;
             try{
                 const [{startAuthentication},{options}]=await Promise.all([
-                    import('./assets/dms-passkey-browser.mjs'),
+                    import('./assets/dms-passkey-browser.mjs?build={{ site.github.build_revision }}'),
                     authServerRequest('/passkey/login/start',{userId:user})
                 ]);
                 const biometricResponse=startAuthentication({optionsJSON:options});
@@ -2889,7 +2834,7 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
             button.disabled=true;
             status.textContent='Passkey যাচাই হচ্ছে…';
             try{
-                const {startRegistration}=await import('./assets/dms-passkey-browser.mjs');
+                const {startRegistration}=await import('./assets/dms-passkey-browser.mjs?build={{ site.github.build_revision }}');
                 if(!current())return;
                 const {options}=await authServerRequest('/passkey/register/start',{idToken:await account.getIdToken(),password});
                 input.value='';
@@ -2950,7 +2895,6 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
             const loginLabel=document.getElementById('login-button-label');
             clearRuntimeDataCaches();
             document.body.classList.add('app-logged-in');
-            startAppUpdateMonitor();
             setTimeout(()=>recordLoginSession(),0);
             if (loginAlert) {
                 loginAlert.innerText = '';
@@ -3204,7 +3148,6 @@ function clearPrivateSessionData(){
             appSessionGeneration++;kycPhotoViewToken++;visitPhotoMemoryCache.clear();kycPhotoRequests.clear();kycAttemptTokens.clear();closeVisitDetails();stopKycShopCamera();clearKycForm();resetSessionFilters();
             closeMobileNav();
             stopServerUpdatePolling();
-            stopAppUpdateMonitor();
             markCurrentLoginOffline();
             lastServerUpdateSignature = '';
             currentUser = null;window.DmsTheme?.signOut();stopPrivateFirebaseSubscriptions();clearPrivateSessionData();syncReportUploadClock();
@@ -5611,7 +5554,7 @@ let firebaseListenersStarted = false;
             const warmLoginSdk = () => {
                 if (currentUser) return;
                 ensureFirebaseSdk({authOnly:true}).catch(() => {});
-                if (supportsDmsPasskeys()) import('./assets/dms-passkey-browser.mjs').catch(() => {});
+                if (supportsDmsPasskeys()) import('./assets/dms-passkey-browser.mjs?build={{ site.github.build_revision }}').catch(() => {});
             };
             loginView?.addEventListener('focusin', warmLoginSdk, {once:true});
             if ('requestIdleCallback' in window) requestIdleCallback(warmLoginSdk, {timeout: 1200});
@@ -7290,10 +7233,10 @@ function isOlderUploadedReport(candidate,current){
 }
 </script>
 
-<script defer src="performance/executive.js?v=172"></script><script defer src="performance/targets.js?v=176"></script><script defer src="performance/analytics.js?v=188"></script><script defer src="performance/app.js?v=202"></script>
+<script defer src="performance/executive.js?v=172&amp;build={{ site.github.build_revision }}"></script><script defer src="performance/targets.js?v=176&amp;build={{ site.github.build_revision }}"></script><script defer src="performance/analytics.js?v=188&amp;build={{ site.github.build_revision }}"></script><script defer src="performance/app.js?v=202&amp;build={{ site.github.build_revision }}"></script>
 
 
-<link rel="stylesheet" href="assets/glass.css?v=242">
+<link rel="stylesheet" href="assets/glass.css?v=242&amp;build={{ site.github.build_revision }}">
 
 <style id="dashboard-single-layer">
 @media screen {
@@ -7301,7 +7244,7 @@ function isOlderUploadedReport(candidate,current){
   #view-dashboard .executive-filters { position: static; }
 }
 </style>
-<script defer src="feedback/visit-feedback.js?v=203"></script>
+<script defer src="feedback/visit-feedback.js?v=203&amp;build={{ site.github.build_revision }}"></script>
 </body>
 </html>
 
