@@ -381,12 +381,6 @@
   --report-grid-line:rgba(115, 122, 132, .32);
   border-color:var(--report-grid-line)!important;
  }
- #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table {
-  width:min(100%, 60rem)!important;
- }
- #main-app #view-afternoon-report .enhanced-report-table {
-  width:min(100%, 51rem)!important;
- }
  #main-app :is(#view-morning-report,#view-afternoon-report) .enhanced-report-table :is(thead,tbody) tr > :is(th,td) {
   border-color:var(--report-grid-line)!important;
   padding:3px 4px!important;
