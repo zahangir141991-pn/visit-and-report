@@ -6979,35 +6979,46 @@ if (document.readyState !== 'loading') {
 }
 
 
-// Keep the report column names visible while the page itself scrolls vertically.
+// Align native sticky report headers with the app bar during page scrolling.
 (function(){
-  let mirror=null, sourceId='', lastSignature='';
-  function removeMirror(){if(mirror){mirror.remove();mirror=null;}sourceId='';lastSignature='';}
-  function refresh(){
-    const active=document.querySelector('#view-morning-report.active,#view-afternoon-report.active');
-    if(!active){removeMirror();return;}
-    const wrap=active.querySelector('.morning-table-wrap'),table=wrap&&wrap.querySelector('table'),head=table&&table.tHead;
-    if(!wrap||!table||!head||!head.rows.length||!head.rows[0].cells.length||!table.tBodies[0]?.rows.length){removeMirror();return;}
-    const header=document.getElementById('app-header'),top=header?Math.max(0,header.getBoundingClientRect().bottom):0;
-    const rect=wrap.getBoundingClientRect(),headRect=head.getBoundingClientRect(),headHeight=Math.ceil(headRect.height);
-    if(!headHeight||headRect.top>=top||rect.bottom<=top+headHeight){if(mirror)mirror.style.display='none';return;}
-    const signature=active.id+'|'+head.innerHTML+'|'+Array.from(head.rows[0].cells).map(c=>Math.round(c.getBoundingClientRect().width)).join(',');
-    if(!mirror||signature!==lastSignature){
-      removeMirror();mirror=document.createElement('div');mirror.className='report-floating-head';mirror.setAttribute('aria-hidden','true');
-      const clone=document.createElement('table');clone.className='morning-table enhanced-report-table';
-      const clonedHead=head.cloneNode(true);clonedHead.removeAttribute('id');clone.appendChild(clonedHead);mirror.appendChild(clone);document.body.appendChild(mirror);
-      const sourceCells=Array.from(head.rows[0].cells),copyCells=Array.from(clonedHead.rows[0].cells);
-      sourceCells.forEach((cell,i)=>{const width=cell.getBoundingClientRect().width;copyCells[i].style.setProperty('width',width+'px','important');copyCells[i].style.setProperty('min-width',width+'px','important');copyCells[i].style.setProperty('max-width',width+'px','important');});
-      clone.style.width=Math.ceil(table.getBoundingClientRect().width)+'px';sourceId=active.id;lastSignature=signature;
+  let scheduled=false;
+  function alignReportHeader(){
+    scheduled=false;
+    const wrap=document.querySelector('#view-morning-report.active .morning-table-wrap, #view-afternoon-report.active .morning-table-wrap');
+    if(!wrap)return;
+    const head=wrap.querySelector('thead');
+    if(!head)return;
+    const appBar=document.getElementById('app-header');
+    const appBarBottom=Math.max(0,appBar?.getBoundingClientRect().bottom||0);
+    const scrollportTop=wrap.getBoundingClientRect().top+wrap.clientTop;
+    const maximum=Math.max(0,wrap.clientHeight-head.offsetHeight);
+    const offset=Math.min(maximum,Math.max(0,appBarBottom-scrollportTop));
+    const value=offset+'px';
+    if(wrap.style.getPropertyValue('--report-sticky-top')!==value){
+      wrap.style.setProperty('--report-sticky-top',value);
     }
-    mirror.style.display='block';mirror.style.top=top+'px';mirror.style.left=rect.left+'px';mirror.style.width=rect.width+'px';mirror.style.height=headHeight+'px';
-    mirror.firstElementChild.style.transform='translateX('+-wrap.scrollLeft+'px)';
   }
-  let pending=false;function schedule(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;refresh();});}
-  document.addEventListener('scroll',schedule,true);window.addEventListener('resize',schedule,{passive:true});
+  function schedule(){
+    if(scheduled)return;
+    scheduled=true;
+    requestAnimationFrame(alignReportHeader);
+  }
+  document.addEventListener('scroll',event=>{
+    // The browser already handles scrolling within the report table itself.
+    if(!event.target.classList?.contains('morning-table-wrap'))schedule();
+  },{capture:true,passive:true});
+  window.addEventListener('resize',schedule,{passive:true});
   document.addEventListener('DOMContentLoaded',()=>{
-    ['morning-report-head','afternoon-report-head'].forEach(id=>{const el=document.getElementById(id);if(el)new MutationObserver(schedule).observe(el,{childList:true,subtree:true});});
-    document.querySelectorAll('#view-morning-report .morning-table-wrap,#view-afternoon-report .morning-table-wrap').forEach(el=>el.addEventListener('scroll',schedule,{passive:true}));
+    const views=document.querySelectorAll('#view-morning-report,#view-afternoon-report');
+    const visibility=new MutationObserver(schedule);
+    const sizes=typeof ResizeObserver==='function'?new ResizeObserver(schedule):null;
+    for(const view of views){
+      visibility.observe(view,{attributes:true,attributeFilter:['class','hidden']});
+      const head=view.querySelector('thead');
+      if(head&&sizes)sizes.observe(head);
+    }
+    const appBar=document.getElementById('app-header');
+    if(appBar&&sizes)sizes.observe(appBar);
     schedule();
   },{once:true});
 })();
