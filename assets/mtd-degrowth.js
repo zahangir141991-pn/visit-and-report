@@ -114,7 +114,6 @@
 
   function syncDates() {
     request++;
-    $('generate').disabled = false;
     clearResults();
     const prior = previousDate($('date').value);
     $('prior-date').textContent = prior || '—';
@@ -137,8 +136,8 @@
     return resolveChunkedReport('morning', report);
   }
 
-  async function generate(event) {
-    event.preventDefault();
+  async function loadReport(event) {
+    event?.preventDefault();
     if (!['Admin','DM','DSO'].includes(getRoleInfo().role)) return;
     const date = $('date').value;
     const priorDate = previousDate(date);
@@ -150,7 +149,6 @@
     const generation = appSessionGeneration;
     const live = () => id === request && currentUser && generation === appSessionGeneration;
     clearResults();
-    $('generate').disabled = true;
     $('status').textContent = 'Comparing reports…';
     try {
       const [now, before] = await Promise.all([loadMorningByDate(date), loadMorningByDate(priorDate)]);
@@ -168,8 +166,6 @@
         $('archive-date').textContent = missingDate;
         $('archive').hidden = false;
       }
-    } finally {
-      if (live()) $('generate').disabled = false;
     }
   }
 
@@ -182,7 +178,6 @@
     const id = request;
     const live = () => id === request && generation === appSessionGeneration && getRoleInfo().role === 'Admin';
     $('archive-save').disabled = true;
-    $('generate').disabled = true;
     $('status').textContent = 'Saving the original Morning Report for ' + date + '…';
     try {
       let loaderTimeout;
@@ -250,12 +245,11 @@
           clearTimeout(timeout);
         }
       });
-      if (live()) await generate(event);
+      if (live()) await loadReport();
     } catch (error) {
       if (live()) $('status').textContent = 'Archive failed: ' + error.message;
     } finally {
       $('archive-save').disabled = false;
-      if (live()) $('generate').disabled = false;
     }
   }
 
@@ -269,8 +263,9 @@
     $('date').max = getDhakaToday();
     if (!$('date').value) {
       $('date').value = DmsTargets.morningAsOf(getDhakaToday());
-      syncDates();
     }
+    syncDates();
+    void loadReport();
   };
   window.clearMtdDegrowthReport = () => {
     $('form').reset();
@@ -278,9 +273,12 @@
     syncDates();
     syncOptions($('dss'), [], 'All DSS');
   };
-  $('form').addEventListener('submit', generate);
+  $('form').addEventListener('submit', loadReport);
   $('archive').addEventListener('submit', archiveMissingMorning);
-  $('form').addEventListener('change', syncDates);
+  $('date').addEventListener('change', () => {
+    syncDates();
+    void loadReport();
+  });
   $('dss').addEventListener('change', () => { $('dso').value = ''; render(); });
   $('dso').addEventListener('change', render);
   $('summary-view').addEventListener('change', render);
