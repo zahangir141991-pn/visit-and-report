@@ -1169,6 +1169,8 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
 #view-mtd-degrowth .degrowth-table :is(th,td) {padding:6px 8px;border-bottom:1px solid var(--glass-line,#cbd5e1)}
 #view-mtd-degrowth .degrowth-table th {position:sticky;top:0;background:var(--glass-table-head,#e5edf6)}
 #view-mtd-degrowth .degrowth-table .degrowth-number {text-align:right;font-variant-numeric:tabular-nums}
+#view-mtd-degrowth .degrowth-summary-table {min-width:300px}
+#view-mtd-degrowth .degrowth-summary-table tbody th {position:static;text-align:left;background:transparent}
 </style>
 <script defer src="assets/mtd-degrowth.js?build={{ site.github.build_revision }}"></script>
 </head>
@@ -1558,6 +1560,20 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
                             <div><label for="degrowth-dso">DSO</label><select id="degrowth-dso"><option value="">All DSO</option></select></div>
                         </div>
                     </div>
+                    <section id="degrowth-dss-summary">
+                        <h3>DSS Summary</h3>
+                        <div class="table-responsive"><table class="degrowth-table degrowth-summary-table">
+                            <thead><tr><th scope="col">DSS</th><th scope="col">Degrowth Uddokta</th><th scope="col">Degrowth Amount (৳)</th></tr></thead>
+                            <tbody id="degrowth-dss-summary-body"></tbody>
+                        </table></div>
+                    </section>
+                    <section id="degrowth-dso-summary">
+                        <h3>DSO Summary</h3>
+                        <div class="table-responsive"><table class="degrowth-table degrowth-summary-table">
+                            <thead><tr><th scope="col">DSO</th><th scope="col">Degrowth Uddokta</th><th scope="col">Degrowth Amount (৳)</th></tr></thead>
+                            <tbody id="degrowth-dso-summary-body"></tbody>
+                        </table></div>
+                    </section>
                     <p id="degrowth-count" aria-live="polite"></p>
                     <div class="table-responsive degrowth-scroll" tabindex="0" role="region" aria-label="MTD Degrowth Report results">
                         <table class="degrowth-table">
