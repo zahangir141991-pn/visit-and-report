@@ -21,9 +21,9 @@ export async function secureData(input,id,read){
  const visitOwned=r=>s.all||String(r.user||'').toLowerCase()===id||(!s.dss&&owned(r));
  let data;
  const morningArchive=section==='morning_report_archive';
- if(morningArchive&&(!s.own||s.dss||parts.length!==1||!/^\d{4}-\d{2}-\d{2}$/.test(parts[0])))throw Object.assign(Error('Data permission required'),{status:403});
+ if(morningArchive&&((!s.own&&!s.dss)||parts.length!==1||!/^\d{4}-\d{2}-\d{2}$/.test(parts[0])))throw Object.assign(Error('Data permission required'),{status:403});
  if(morningArchive||['uddokta_master','morning_report_current','afternoon_report_current'].includes(section)){
-  if(s.dss||(!s.all&&!s.own))return parts.length?null:section==='uddokta_master'?{}:{headers:[],rows:[]};
+  if(!morningArchive&&(s.dss||(!s.all&&!s.own)))return parts.length?null:section==='uddokta_master'?{}:{headers:[],rows:[]};
   data=morningArchive?await read('morning_report_chunks/by_date/'+parts[0]):await read(section);
   if(morningArchive&&data?.asOf!==parts[0]){
    data=await read('morning_report_current');
@@ -32,12 +32,13 @@ export async function secureData(input,id,read){
   if(section==='uddokta_master')data=filter(data,owned);
   else if(data){
    let rows=data.rows||[];
+   if(morningArchive&&!s.wallets.size)return {asOf:data.asOf,headers:data.headers||[],rows:[]};
    if(data.chunked){
     const prefix=morningArchive?'morning_report_chunks/':section.replace('_current','_chunks')+'/';
     if(typeof data.chunkRoot!=='string'||!data.chunkRoot.startsWith(prefix)||!/^\w+\/[-\w]+$/.test(data.chunkRoot)||!Number.isInteger(data.chunkCount)||data.chunkCount<0||data.chunkCount>250)throw Error('Invalid report manifest');
     if(!s.all&&data.dsoShards===true){
-     const scopedRows=await read(data.chunkRoot+'/by_dso/'+s.own);
-     rows=Array.isArray(scopedRows)?scopedRows:[];
+     const scopedRows=await Promise.all(Array.from(s.wallets, wallet=>read(data.chunkRoot+'/by_dso/'+wallet)));
+     rows=scopedRows.flatMap(part=>Array.isArray(part)?part:[]);
     }else{
      rows=[];
      for(let i=0;i<data.chunkCount;i+=8){
