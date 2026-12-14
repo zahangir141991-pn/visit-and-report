@@ -142,7 +142,7 @@
     event.preventDefault();
     const date = missingDate;
     const file = $('archive-file').files[0];
-    if (!date || !file || getRoleInfo().role !== 'Admin' || !db) return;
+    if (!date || !file || getRoleInfo().role !== 'Admin') return;
     const generation = appSessionGeneration;
     const id = request;
     const live = () => id === request && generation === appSessionGeneration && getRoleInfo().role === 'Admin';
@@ -150,7 +150,17 @@
     $('generate').disabled = true;
     $('status').textContent = 'Saving the original Morning Report for ' + date + '…';
     try {
-      await ensureXlsxSdk();
+      let loaderTimeout;
+      try {
+        await Promise.race([
+          ensureXlsxSdk(),
+          new Promise((_, reject) => {
+            loaderTimeout = setTimeout(() => reject(new Error('Excel reader timed out. Try again.')), 12000);
+          })
+        ]);
+      } finally {
+        clearTimeout(loaderTimeout);
+      }
       const book = XLSX.read(await file.arrayBuffer(), {type:'array'});
       let report;
       for (const name of book.SheetNames) {
@@ -170,8 +180,9 @@
       for (let offset = 0; offset < report.rows.length; offset += 400) {
         chunks.push(report.rows.slice(offset, offset + 400));
       }
+      $('status').textContent = 'Uploading Morning Report data for ' + date + '…';
       await Promise.all(chunks.map((rows, index) =>
-        firebaseRestWrite(chunkRoot + '/chunk_' + index, JSON.stringify(rows), 'PUT')));
+        firebaseRestWrite(chunkRoot + '/chunk_' + index, JSON.stringify(rows), 'PUT', null, 15000)));
       if (!live()) return;
 
       const metadata = {
@@ -179,9 +190,32 @@
         fileName: file.name, uploadedAt: Date.now(),
         chunked: true, chunkRoot, chunkCount: chunks.length, rowCount: report.rows.length
       };
-      const ref = db.ref('morning_report_chunks/by_date/' + date);
-      await ref.transaction(existing => existing === null ? metadata : undefined, undefined, false);
-      if (live()) $('form').requestSubmit();
+      $('status').textContent = 'Confirming the Morning archive for ' + date + '…';
+      await retryDmsSessionWrite(async () => {
+        const base = String(firebaseConfig.databaseURL).replace(/\/$/, '');
+        const url = await authenticatedDatabaseUrl(base + '/morning_report_chunks/by_date/' + date + '.json');
+        if (!live()) return;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 12000);
+        try {
+          const response = await fetch(url, {
+            method: 'PUT',
+            credentials: 'omit',
+            headers: {'Content-Type':'application/json', 'If-Match':'null_etag'},
+            body: JSON.stringify(metadata),
+            signal: controller.signal
+          });
+          if (!response.ok && response.status !== 412) {
+            throw Object.assign(new Error('Archive confirmation failed (' + response.status + ').'), {status:response.status});
+          }
+        } catch (error) {
+          if (error.name === 'AbortError') throw new Error('Archive confirmation timed out. Generate the report again to check whether it saved.');
+          throw error;
+        } finally {
+          clearTimeout(timeout);
+        }
+      });
+      if (live()) await generate(event);
     } catch (error) {
       if (live()) $('status').textContent = 'Archive failed: ' + error.message;
     } finally {
