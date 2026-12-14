@@ -22,10 +22,10 @@
     const now = morningColumnMap(current.headers);
     const before = morningColumnMap(prior.headers);
     if (['dso','agent','agentName', ...fields].some(key => now[key] < 0)) {
-      throw new Error('The current Excel must include DSO, AGENT, AGENTNAME and all five MTD columns.');
+      throw new Error('The current Morning Report must include DSO, AGENT, AGENTNAME and all five MTD columns.');
     }
     if (['agent','mtdTxn'].some(key => before[key] < 0)) {
-      throw new Error('The previous Excel must include AGENT and MTD_TXN.');
+      throw new Error('The previous Morning Report must include AGENT and MTD_TXN.');
     }
     function byAgent(report, map) {
       const index = new Map();
@@ -87,16 +87,11 @@
     $('status').textContent = prior ? '' : 'Select a date that also exists in the previous month.';
   }
 
-  async function readExcel(file) {
-    await ensureXlsxSdk();
-    const book = XLSX.read(await file.arrayBuffer(), {type:'array'});
-    for (const name of book.SheetNames) {
-      const [headers, ...rows] = XLSX.utils.sheet_to_json(book.Sheets[name], {header:1, defval:'', raw:false, blankrows:false});
-      if (!headers || !rows.length) continue;
-      const map = morningColumnMap(headers);
-      if (map.agent >= 0 && map.mtdTxn >= 0) return {headers, rows};
-    }
-    throw new Error('No worksheet with AGENT and MTD_TXN was found in ' + file.name + '.');
+  async function loadMorningByDate(date) {
+    const archived = await firebaseRestReadFresh('morning_report_chunks/by_date/' + date);
+    const report = archived || await firebaseRestReadFresh('morning_report_current');
+    if (report?.asOf !== date) throw new Error('Morning Report পাওয়া যায়নি। MTD তারিখ: ' + date);
+    return resolveChunkedReport('morning', report);
   }
 
   async function generate(event) {
@@ -104,10 +99,8 @@
     if (!['Admin','DM'].includes(getRoleInfo().role)) return;
     const date = $('date').value;
     const priorDate = previousDate(date);
-    const previous = $('prior-file').files[0];
-    const current = $('current-file').files[0];
-    if (!priorDate || date > getDhakaToday() || !previous) {
-      $('status').textContent = 'Select a valid date and attach the previous-month Excel.';
+    if (!priorDate || date > getDhakaToday()) {
+      $('status').textContent = 'Select a valid date that also exists in the previous month.';
       return;
     }
     const id = ++request;
@@ -117,13 +110,7 @@
     $('generate').disabled = true;
     $('status').textContent = 'Comparing reports…';
     try {
-      const currentReport = async () => {
-        if (current) return readExcel(current);
-        const raw = await firebaseRestReadFresh('morning_report_current');
-        if (!raw || raw.asOf !== date) throw new Error('The latest Morning Report does not match ' + date + '. Attach the current-month Excel for that date.');
-        return resolveChunkedReport('morning', raw);
-      };
-      const [now, before] = await Promise.all([currentReport(), readExcel(previous)]);
+      const [now, before] = await Promise.all([loadMorningByDate(date), loadMorningByDate(priorDate)]);
       if (!live()) return;
       records = compare(now, before);
       syncOptions($('dss'), [...dssDsoAssignmentIndex.keys()].sort(), 'All DSS');
