@@ -60,6 +60,22 @@
     if (values.includes(last)) select.value = last;
   }
 
+  function renderSummary(target, rows, keyForRow) {
+    const totals = new Map();
+    for (const row of rows) {
+      const key = keyForRow(row);
+      const total = totals.get(key) || {count: 0, amount: 0};
+      total.count++;
+      total.amount += row.baseline - row.latest;
+      totals.set(key, total);
+    }
+    target.innerHTML = Array.from(totals).sort((a, b) => b[1].amount - a[1].amount || a[0].localeCompare(b[0]))
+      .map(([label, total]) => '<tr><th scope="row">' + escapeMorningHtml(label) + '</th><td class="degrowth-number">'
+        + formatMorningNumber(total.count) + '</td><td class="degrowth-number">'
+        + formatMorningNumber(total.amount) + '</td></tr>').join('')
+      || '<tr><td colspan="3">No matching degrowth Uddokta.</td></tr>';
+  }
+
   function render() {
     const allowed = $('dss').value ? getAssignedDsoWalletsForDss($('dss').value) : null;
     const scoped = allowed ? records.filter(row => allowed.has(row.dso)) : records;
@@ -71,6 +87,11 @@
       syncOptions($('dso'), [...new Set(scoped.map(row => row.dso))].sort(), 'All DSO');
     }
     const rows = scoped.filter(row => !$('dso').value || row.dso === $('dso').value);
+    $('dss-summary').hidden = role.role === 'DSO';
+    if (role.role !== 'DSO') {
+      renderSummary($('dss-summary-body'), rows, row => getDssNameForWallet(row.dso) || 'Unassigned');
+    }
+    renderSummary($('dso-summary-body'), rows, row => row.dso);
     $('count').textContent = rows.length.toLocaleString() + ' degrowth Uddokta';
     $('body').innerHTML = rows.map(row => '<tr>' + [row.dso, row.agent, row.name,
       formatMorningNumber(row.baseline), formatMorningNumber(row.latest),
