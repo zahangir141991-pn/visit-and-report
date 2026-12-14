@@ -1163,6 +1163,14 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
   }
 }
 </style>
+<style>
+#view-mtd-degrowth .degrowth-scroll {overflow:auto;max-height:65vh;max-height:65dvh}
+#view-mtd-degrowth .degrowth-table {width:100%;min-width:780px;border-collapse:separate;border-spacing:0;font-size:.8rem}
+#view-mtd-degrowth .degrowth-table :is(th,td) {padding:6px 8px;border-bottom:1px solid var(--glass-line,#cbd5e1)}
+#view-mtd-degrowth .degrowth-table th {position:sticky;top:0;background:var(--glass-table-head,#e5edf6)}
+#view-mtd-degrowth .degrowth-table .degrowth-number {text-align:right;font-variant-numeric:tabular-nums}
+</style>
+<script defer src="assets/mtd-degrowth.js?build={{ site.github.build_revision }}"></script>
 </head>
 <body style="margin:0;background:#f8fafc;color:#0f172a;min-height:100vh;">
     <div id="dms-session-loading" role="status">সেশন যাচাই হচ্ছে…</div>
@@ -1527,6 +1535,35 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
             </div>
 
             <!-- Morning Report -->
+            <div id="view-mtd-degrowth" class="page hidden" aria-hidden="true">
+                <div class="section-head"><h2>MTD Degrowth Report</h2></div>
+                <form id="degrowth-form" class="card compact-filter-panel">
+                    <div class="filter-grid">
+                        <div><label for="degrowth-date">Current MTD through</label><input id="degrowth-date" type="date" required></div>
+                        <div><label for="degrowth-current-file">Current Excel (optional)</label><input id="degrowth-current-file" type="file" accept=".xlsx,.xls,.xlsb"></div>
+                        <div><label for="degrowth-prior-file">Previous Excel (<span id="degrowth-prior-date">—</span>)</label><input id="degrowth-prior-file" type="file" accept=".xlsx,.xls,.xlsb" required></div>
+                    </div>
+                    <p>Use the Excel files for the dates shown. If you leave Current Excel empty, DMS uses the latest Morning Report when its MTD date matches.</p>
+                    <button id="degrowth-generate" class="btn" type="submit">Generate Report</button>
+                </form>
+                <p id="degrowth-status" role="status"></p>
+                <div id="degrowth-result" hidden>
+                    <div class="compact-filter-panel">
+                        <div class="filter-grid">
+                            <div><label for="degrowth-dss">DSS</label><select id="degrowth-dss"><option value="">All DSS</option></select></div>
+                            <div><label for="degrowth-dso">DSO</label><select id="degrowth-dso"><option value="">All DSO</option></select></div>
+                        </div>
+                    </div>
+                    <p id="degrowth-count" aria-live="polite"></p>
+                    <div class="table-responsive degrowth-scroll" tabindex="0" role="region" aria-label="MTD Degrowth Report results">
+                        <table class="degrowth-table">
+                            <thead><tr><th scope="col">DSO</th><th scope="col">AGENT</th><th scope="col">AGENTNAME</th><th scope="col">MTD_TXN</th><th scope="col">MTD_CASH_IN</th><th scope="col">MTD_CASH_OUT</th><th scope="col">MTD_B2BR</th><th scope="col">MTD_B2BS</th><th scope="col">Degrowth %</th></tr></thead>
+                            <tbody id="degrowth-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
             <div id="view-morning-report" class="page">
                 <div class="section-head"><div><h2>Morning Report</h2><small style="color:#64748b">DSO-wise Morning Report</small></div></div>
                 <section class="report-upload-meta hidden" data-report-upload-meta="morning" aria-label="Report upload date and elapsed time">
@@ -1711,6 +1748,7 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
         </div>
         <div class="nav-item visit-parent" id="nav-reports" onclick="toggleReportsMenu(event)"><span>📈</span><span>Reports <b class="menu-arrow">▾</b></span></div>
         <div id="reports-menu-panel" class="reports-menu-panel">
+            <button type="button" id="mtd-degrowth-menu-btn" class="visit-menu-btn hidden" onclick="reportsMenuAction('mtd-degrowth')">📉 MTD Degrowth Report</button>
             <button type="button" id="monthly-performance-menu-btn" class="visit-menu-btn" onclick="reportsMenuAction('monthly-performance')">📈 Month wise performance report</button>
             <button type="button" class="visit-menu-btn" onclick="reportsMenuAction('morning-report')">📊 Morning Report</button>
             <button type="button" class="visit-menu-btn" onclick="reportsMenuAction('afternoon-report')">📊 Afternoon/Evening Report</button>
@@ -3063,6 +3101,7 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
         }
 
 function clearPrivateSessionData(){
+ window.clearMtdDegrowthReport?.();
  privateDataStorage.clear();purgePersistentPrivateData();userPasswords={};
  uddoktaDB=[];authoritativeUddoktaDB=[];reportsData=[];kycRecords=[];
  kycSnapshotLoaded=false;kycSnapshotBusy=false;kycSnapshotError='';kycSnapshotJob=null;
@@ -4778,6 +4817,7 @@ function deferVisiblePageWork(tab,task){
  if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>requestAnimationFrame(run));else setTimeout(run,0);
 }
         function switchTab(tab) {
+            if (tab === 'mtd-degrowth' && !['Admin','DM'].includes(getRoleInfo().role)) return;
             if(getRoleInfo().role==='DSS'&&['uddokta','morning-report','afternoon-report'].includes(tab)){showAlert('এই রিপোর্ট দেখার অনুমতি নেই। KYC দেখতে পারবেন।','error');tab='kyc-status';}
             if (tab === 'settings') tab = 'change-pass';
             closeVisitMenu();
@@ -4808,7 +4848,7 @@ function deferVisiblePageWork(tab,task){
             if (tab === 'assignment-upload' && getRoleInfo().role !== 'Admin') return;
             if (tab === 'login-info') { try { startAdminLoginMonitoring(); loadAdminLoginInfo(); loadAdminLatestLoginAlert(); } catch (_) {} }
             // Single-page navigation: ONLY the clicked page is visible.
-            const pages = ['dashboard','visit-feedback','form','daily','notices','admin','uploads','login-info','change-pass','morning-upload','morning-report','afternoon-upload','afternoon-report','assignment-upload','monthly-performance','kyc-collection','kyc-status'];
+            const pages = ['dashboard','visit-feedback','form','daily','notices','admin','uploads','login-info','change-pass','morning-upload','morning-report','afternoon-upload','afternoon-report','assignment-upload','monthly-performance','mtd-degrowth','kyc-collection','kyc-status'];
             pages.forEach(name => {
                 const el = document.getElementById('view-' + name);
                 if (!el) return;
@@ -4829,7 +4869,7 @@ function deferVisiblePageWork(tab,task){
                 page.setAttribute('aria-hidden', 'false');syncReportUploadClock();
             }
 
-            const navId = ['morning-upload','afternoon-upload','assignment-upload'].includes(tab) ? 'nav-uploads' : tab === 'change-pass' ? 'nav-settings' : ((tab === 'daily' || tab === 'form' || tab === 'visit-feedback') ? 'nav-visit' : ((tab === 'morning-upload' || tab === 'morning-report' || tab === 'afternoon-upload' || tab === 'afternoon-report' || tab === 'assignment-upload' || tab === 'monthly-performance') ? 'nav-reports' : ((tab === 'kyc-collection' || tab === 'kyc-status') ? 'nav-kyc' : 'nav-' + tab)));
+            const navId = ['morning-upload','afternoon-upload','assignment-upload'].includes(tab) ? 'nav-uploads' : tab === 'change-pass' ? 'nav-settings' : ((tab === 'daily' || tab === 'form' || tab === 'visit-feedback') ? 'nav-visit' : ((tab === 'morning-upload' || tab === 'morning-report' || tab === 'afternoon-upload' || tab === 'afternoon-report' || tab === 'assignment-upload' || tab === 'monthly-performance' || tab === 'mtd-degrowth') ? 'nav-reports' : ((tab === 'kyc-collection' || tab === 'kyc-status') ? 'nav-kyc' : 'nav-' + tab)));
             const nav = document.getElementById(navId);
             if (nav) nav.classList.add('active');
 
@@ -4837,6 +4877,7 @@ function deferVisiblePageWork(tab,task){
             // before camera/dashboard work so an unrelated UI error cannot leave
             // the report stuck on the static "No report generated" placeholder.
             if (tab === 'monthly-performance') deferVisiblePageWork(tab,()=>window.openPerformanceReport());
+            if (tab === 'mtd-degrowth') deferVisiblePageWork(tab,()=>window.openMtdDegrowthReport());
             if (tab === 'morning-report') deferVisiblePageWork(tab,() => { try { loadMorningReport(); } catch (e) { console.error('Morning report load error:', e); } });
             if (tab === 'afternoon-report') deferVisiblePageWork(tab,() => { try { loadAfternoonReport(); } catch (e) { console.error('Afternoon report load error:', e); } });
             if (tab === 'kyc-collection') setTimeout(() => { try { populateKycDsoWallets(); if(document.getElementById('kyc-location')?.value)return; getLocationPermissionState().then(permission=>{if(permission==='granted')fetchKycLocation(false);}); } catch (e) {} }, 0);
@@ -5916,6 +5957,7 @@ function reportsMenuAction(tab){
     }
 }
 function updateMorningMenuAccess(){
+    document.getElementById('mtd-degrowth-menu-btn')?.classList.toggle('hidden',!['Admin','DM'].includes(getRoleInfo().role));
     document.getElementById('monthly-performance-menu-btn')?.classList.toggle('hidden',!['Admin','DM','DSS','DSO'].includes(getRoleInfo().role));
     document.getElementById('nav-uploads')?.classList.toggle('hidden',getRoleInfo().role!=='Admin');
 }
