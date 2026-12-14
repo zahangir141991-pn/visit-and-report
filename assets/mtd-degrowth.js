@@ -84,7 +84,7 @@
   }
 
   function render() {
-    const allowed = $('dss').value ? getAssignedDsoWalletsForDss($('dss').value) : null;
+    const allowed = ['Admin','DM'].includes(getRoleInfo().role) && $('dss').value ? getAssignedDsoWalletsForDss($('dss').value) : null;
     const scoped = allowed ? records.filter(row => allowed.has(row.dso)) : records;
     const role = getRoleInfo();
     if (role.role === 'DSO') {
@@ -107,7 +107,7 @@
     $('dss-summary').hidden = view !== 'dss' || role.role === 'DSO';
     $('dso-summary').hidden = view !== 'dso';
     $('details').hidden = !$('dss-summary').hidden || !$('dso-summary').hidden;
-    if (!$('dss-summary').hidden) renderSummary($('dss-summary-body'), rows, row => getDssNameForWallet(row.dso) || 'Unassigned');
+    if (!$('dss-summary').hidden) renderSummary($('dss-summary-body'), rows, row => (role.role === 'DSS' ? role.dssName : getDssNameForWallet(row.dso)) || 'Unassigned');
     if (!$('dso-summary').hidden) renderSummary($('dso-summary-body'), rows, row => row.dso);
     $('count').textContent = rows.length.toLocaleString() + ' degrowth Uddokta';
     $('body').innerHTML = rows.map(row => '<tr>' + [row.dso, row.agent, row.name,
@@ -138,7 +138,7 @@
 
   async function loadMorningByDate(date) {
     let report;
-    if (getRoleInfo().role === 'DSO') {
+    if (['DSS','DSO'].includes(getRoleInfo().role)) {
       report = await securePrivateRead('morning_report_archive/' + date);
     } else {
       report = await firebaseRestReadFresh('morning_report_chunks/by_date/' + date)
@@ -154,7 +154,7 @@
 
   async function loadReport(event) {
     event?.preventDefault();
-    if (!['Admin','DM','DSO'].includes(getRoleInfo().role)) return;
+    if (!['Admin','DM','DSS','DSO'].includes(getRoleInfo().role)) return;
     const date = $('date').value;
     const priorDate = previousDate(date);
     if (!priorDate || date > getDhakaToday()) {
@@ -271,7 +271,7 @@
 
   window.openMtdDegrowthReport = () => {
     const ownOnly = getRoleInfo().role === 'DSO';
-    $('dss').parentElement.hidden = ownOnly;
+    $('dss').parentElement.hidden = ownOnly || getRoleInfo().role === 'DSS';
     $('dso').disabled = ownOnly;
     $('dss-view-option').hidden = ownOnly;
     $('dss-view-option').disabled = ownOnly;
