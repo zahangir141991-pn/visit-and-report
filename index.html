@@ -4821,7 +4821,7 @@ function deferVisiblePageWork(tab,task){
  if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>requestAnimationFrame(run));else setTimeout(run,0);
 }
         function switchTab(tab) {
-            if (tab === 'mtd-degrowth' && !['Admin','DM'].includes(getRoleInfo().role)) return;
+            if (tab === 'mtd-degrowth' && !['Admin','DM','DSO'].includes(getRoleInfo().role)) return;
             if(getRoleInfo().role==='DSS'&&['uddokta','morning-report','afternoon-report'].includes(tab)){showAlert('এই রিপোর্ট দেখার অনুমতি নেই। KYC দেখতে পারবেন।','error');tab='kyc-status';}
             if (tab === 'settings') tab = 'change-pass';
             closeVisitMenu();
@@ -5961,7 +5961,7 @@ function reportsMenuAction(tab){
     }
 }
 function updateMorningMenuAccess(){
-    document.getElementById('mtd-degrowth-menu-btn')?.classList.toggle('hidden',!['Admin','DM'].includes(getRoleInfo().role));
+    document.getElementById('mtd-degrowth-menu-btn')?.classList.toggle('hidden',!['Admin','DM','DSO'].includes(getRoleInfo().role));
     document.getElementById('monthly-performance-menu-btn')?.classList.toggle('hidden',!['Admin','DM','DSS','DSO'].includes(getRoleInfo().role));
     document.getElementById('nav-uploads')?.classList.toggle('hidden',getRoleInfo().role!=='Admin');
 }
