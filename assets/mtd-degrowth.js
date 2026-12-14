@@ -1,5 +1,5 @@
 (() => {
-  const fields = ['mtdTxn', 'mtdCashIn', 'mtdCashOut', 'mtdB2br', 'mtdB2bs'];
+  const reportColumns = ['dso', 'agent', 'agentName', 'mtdTxn'];
   const $ = id => document.getElementById('degrowth-' + id);
   let records = [];
   let request = 0;
@@ -23,8 +23,8 @@
     const now = morningColumnMap(current.headers);
     const before = morningColumnMap(prior.headers);
     if (now.status < 0) throw new Error('বর্তমান Morning Report-এ Account Status কলাম নেই। Active উদ্যোক্তা যাচাই করা যাচ্ছে না।');
-    if (['dso','agent','agentName', ...fields].some(key => now[key] < 0)) {
-      throw new Error('The current Morning Report must include DSO, AGENT, AGENTNAME and all five MTD columns.');
+    if (reportColumns.some(key => now[key] < 0)) {
+      throw new Error('The current Morning Report must include DSO, AGENT, AGENTNAME and MTD_TXN.');
     }
     if (['agent','mtdTxn'].some(key => before[key] < 0)) {
       throw new Error('The previous Morning Report must include AGENT and MTD_TXN.');
@@ -48,7 +48,7 @@
       if (!dso || !Number.isFinite(baseline) || baseline <= 0 || !Number.isFinite(latest) || latest < 0 || latest >= baseline) return null;
       return {
         agent, dso, name: String(row[now.agentName] ?? ''),
-        values: fields.map(key => amount(row[now[key]])),
+        baseline, latest,
         decline: (baseline - latest) / baseline * 100
       };
     }).filter(Boolean).sort((a, b) => b.decline - a.decline || a.agent.localeCompare(b.agent));
@@ -73,10 +73,10 @@
     const rows = scoped.filter(row => !$('dso').value || row.dso === $('dso').value);
     $('count').textContent = rows.length.toLocaleString() + ' degrowth Uddokta';
     $('body').innerHTML = rows.map(row => '<tr>' + [row.dso, row.agent, row.name,
-      ...row.values.map(value => Number.isFinite(value) ? formatMorningNumber(value) : '—'),
+      formatMorningNumber(row.baseline), formatMorningNumber(row.latest),
       row.decline.toFixed(2) + '%'
     ].map((value, index) => '<td' + (index >= 3 ? ' class="degrowth-number"' : '') + '>' + escapeMorningHtml(value) + '</td>').join('') + '</tr>').join('')
-      || '<tr><td colspan="9">No matching degrowth Uddokta.</td></tr>';
+      || '<tr><td colspan="6">No matching degrowth Uddokta.</td></tr>';
   }
 
   function clearResults() {
@@ -180,7 +180,7 @@
         const [headers, ...rows] = XLSX.utils.sheet_to_json(book.Sheets[name], {header:1, defval:'', raw:false, blankrows:false});
         if (!headers || !rows.length) continue;
         const map = morningColumnMap(headers);
-        if (['dso','agent','agentName', ...fields].every(key => map[key] >= 0)) {
+        if (reportColumns.every(key => map[key] >= 0)) {
           report = {headers, rows, sheetName:name};
           break;
         }
