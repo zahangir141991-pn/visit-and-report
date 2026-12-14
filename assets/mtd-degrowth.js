@@ -2,7 +2,13 @@
   const reportColumns = ['dso', 'agent', 'agentName', 'mtdTxn'];
   const $ = id => document.getElementById('degrowth-' + id);
   let records = [];
-  let priorDescending = true;
+  const sortColumns = [
+    ['prior', 'baseline', 'Last Month MTD_TXN'],
+    ['current', 'latest', 'Current Month MTD_TXN'],
+    ['decline', 'decline', 'Degrowth %']
+  ];
+  let sortKey = 'baseline';
+  let descending = true;
   let request = 0;
   let missingDate = '';
 
@@ -88,12 +94,15 @@
       syncOptions($('dso'), [...new Set(scoped.map(row => row.dso))].sort(), 'All DSO');
     }
     const rows = scoped.filter(row => !$('dso').value || row.dso === $('dso').value);
-    rows.sort((a, b) => (priorDescending ? b.baseline - a.baseline : a.baseline - b.baseline)
+    rows.sort((a, b) => (descending ? b[sortKey] - a[sortKey] : a[sortKey] - b[sortKey])
       || a.agent.localeCompare(b.agent));
-    $('prior-sort-header').setAttribute('aria-sort', priorDescending ? 'descending' : 'ascending');
-    $('prior-sort-icon').textContent = priorDescending ? '↓' : '↑';
-    $('prior-sort').setAttribute('aria-label', 'Last Month MTD_TXN, sort '
-      + (priorDescending ? 'smallest to largest' : 'largest to smallest'));
+    for (const [id, key, label] of sortColumns) {
+      const active = key === sortKey;
+      $(id + '-sort-header').setAttribute('aria-sort', active ? (descending ? 'descending' : 'ascending') : 'none');
+      $(id + '-sort-icon').textContent = active && !descending ? '↑' : '↓';
+      $(id + '-sort').setAttribute('aria-label', label + ', sort '
+        + (active && descending ? 'smallest to largest' : 'largest to smallest'));
+    }
     const view = $('summary-view').value;
     $('dss-summary').hidden = view !== 'dss' || role.role === 'DSO';
     $('dso-summary').hidden = view !== 'dso';
@@ -276,7 +285,8 @@
   };
   window.clearMtdDegrowthReport = () => {
     $('form').reset();
-    priorDescending = true;
+    sortKey = 'baseline';
+    descending = true;
     $('summary-view').value = '';
     syncDates();
     syncOptions($('dss'), [], 'All DSS');
@@ -289,9 +299,12 @@
   });
   $('dss').addEventListener('change', () => { $('dso').value = ''; render(); });
   $('dso').addEventListener('change', render);
-  $('prior-sort').addEventListener('click', () => {
-    priorDescending = !priorDescending;
-    render();
-  });
+  for (const [id, key] of sortColumns) {
+    $(id + '-sort').addEventListener('click', () => {
+      descending = sortKey === key ? !descending : true;
+      sortKey = key;
+      render();
+    });
+  }
   $('summary-view').addEventListener('change', render);
 })();
