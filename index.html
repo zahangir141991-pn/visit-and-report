@@ -1558,16 +1558,21 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
                         <div class="filter-grid">
                             <div><label for="degrowth-dss">DSS</label><select id="degrowth-dss"><option value="">All DSS</option></select></div>
                             <div><label for="degrowth-dso">DSO</label><select id="degrowth-dso"><option value="">All DSO</option></select></div>
+                            <div><label for="degrowth-summary-view">Report View</label><select id="degrowth-summary-view">
+                                <option value="">Uddokta Details</option>
+                                <option id="degrowth-dss-view-option" value="dss">DSS-wise Summary</option>
+                                <option value="dso">DSO-wise Summary</option>
+                            </select></div>
                         </div>
                     </div>
-                    <section id="degrowth-dss-summary">
+                    <section id="degrowth-dss-summary" hidden>
                         <h3>DSS Summary</h3>
                         <div class="table-responsive"><table class="degrowth-table degrowth-summary-table">
                             <thead><tr><th scope="col">DSS</th><th scope="col">Degrowth Uddokta</th><th scope="col">Degrowth Amount (৳)</th></tr></thead>
                             <tbody id="degrowth-dss-summary-body"></tbody>
                         </table></div>
                     </section>
-                    <section id="degrowth-dso-summary">
+                    <section id="degrowth-dso-summary" hidden>
                         <h3>DSO Summary</h3>
                         <div class="table-responsive"><table class="degrowth-table degrowth-summary-table">
                             <thead><tr><th scope="col">DSO</th><th scope="col">Degrowth Uddokta</th><th scope="col">Degrowth Amount (৳)</th></tr></thead>
@@ -1575,7 +1580,7 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
                         </table></div>
                     </section>
                     <p id="degrowth-count" aria-live="polite"></p>
-                    <div class="table-responsive degrowth-scroll" tabindex="0" role="region" aria-label="MTD Degrowth Report results">
+                    <div id="degrowth-details" class="table-responsive degrowth-scroll" tabindex="0" role="region" aria-label="MTD Degrowth Report results">
                         <table class="degrowth-table">
                             <thead><tr><th scope="col">DSO</th><th scope="col">AGENT</th><th scope="col">AGENTNAME</th><th scope="col">Last Month MTD_TXN</th><th scope="col">Current Month MTD_TXN</th><th scope="col">Degrowth %</th></tr></thead>
                             <tbody id="degrowth-body"></tbody>
