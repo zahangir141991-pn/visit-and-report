@@ -2,6 +2,7 @@
   const reportColumns = ['dso', 'agent', 'agentName', 'mtdTxn'];
   const $ = id => document.getElementById('degrowth-' + id);
   let records = [];
+  let priorDescending = true;
   let request = 0;
   let missingDate = '';
 
@@ -51,7 +52,7 @@
         baseline, latest,
         decline: (baseline - latest) / baseline * 100
       };
-    }).filter(Boolean).sort((a, b) => b.decline - a.decline || a.agent.localeCompare(b.agent));
+    }).filter(Boolean);
   }
 
   function syncOptions(select, values, label) {
@@ -87,6 +88,12 @@
       syncOptions($('dso'), [...new Set(scoped.map(row => row.dso))].sort(), 'All DSO');
     }
     const rows = scoped.filter(row => !$('dso').value || row.dso === $('dso').value);
+    rows.sort((a, b) => (priorDescending ? b.baseline - a.baseline : a.baseline - b.baseline)
+      || a.agent.localeCompare(b.agent));
+    $('prior-sort-header').setAttribute('aria-sort', priorDescending ? 'descending' : 'ascending');
+    $('prior-sort-icon').textContent = priorDescending ? '↓' : '↑';
+    $('prior-sort').setAttribute('aria-label', 'Last Month MTD_TXN, sort '
+      + (priorDescending ? 'smallest to largest' : 'largest to smallest'));
     const view = $('summary-view').value;
     $('dss-summary').hidden = view !== 'dss' || role.role === 'DSO';
     $('dso-summary').hidden = view !== 'dso';
@@ -269,6 +276,7 @@
   };
   window.clearMtdDegrowthReport = () => {
     $('form').reset();
+    priorDescending = true;
     $('summary-view').value = '';
     syncDates();
     syncOptions($('dss'), [], 'All DSS');
@@ -281,5 +289,9 @@
   });
   $('dss').addEventListener('change', () => { $('dso').value = ''; render(); });
   $('dso').addEventListener('change', render);
+  $('prior-sort').addEventListener('click', () => {
+    priorDescending = !priorDescending;
+    render();
+  });
   $('summary-view').addEventListener('change', render);
 })();
