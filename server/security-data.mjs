@@ -20,14 +20,20 @@ export async function secureData(input,id,read){
  const s=securityScope(id,assignments),owned=r=>s.all||s.wallets.has(wallet(r.dsoWallet||r.dsoNumber));
  const visitOwned=r=>s.all||String(r.user||'').toLowerCase()===id||(!s.dss&&owned(r));
  let data;
- if(['uddokta_master','morning_report_current','afternoon_report_current'].includes(section)){
+ const morningArchive=section==='morning_report_archive';
+ if(morningArchive&&(!s.own||s.dss||parts.length!==1||!/^\d{4}-\d{2}-\d{2}$/.test(parts[0])))throw Object.assign(Error('Data permission required'),{status:403});
+ if(morningArchive||['uddokta_master','morning_report_current','afternoon_report_current'].includes(section)){
   if(s.dss||(!s.all&&!s.own))return parts.length?null:section==='uddokta_master'?{}:{headers:[],rows:[]};
-  data=await read(section);
+  data=morningArchive?await read('morning_report_chunks/by_date/'+parts[0]):await read(section);
+  if(morningArchive&&data?.asOf!==parts[0]){
+   data=await read('morning_report_current');
+   if(data?.asOf!==parts[0])return null;
+  }
   if(section==='uddokta_master')data=filter(data,owned);
   else if(data){
    let rows=data.rows||[];
    if(data.chunked){
-    const prefix=section.replace('_current','_chunks')+'/';
+    const prefix=morningArchive?'morning_report_chunks/':section.replace('_current','_chunks')+'/';
     if(typeof data.chunkRoot!=='string'||!data.chunkRoot.startsWith(prefix)||!/^\w+\/[-\w]+$/.test(data.chunkRoot)||!Number.isInteger(data.chunkCount)||data.chunkCount<0||data.chunkCount>250)throw Error('Invalid report manifest');
     if(!s.all&&data.dsoShards===true){
      const scopedRows=await read(data.chunkRoot+'/by_dso/'+s.own);
@@ -57,5 +63,5 @@ export async function secureData(input,id,read){
  }else if(section==='dss_dso_assignments_common')data=s.all?await read(section):filter(await read(section),r=>s.wallets.has(wallet(r.dso)));
  else if(section==='uddokta_master_meta')data=s.all?await read(section):null;
  else throw Object.assign(Error('Data permission required'),{status:403});
- return pick(data,parts);
+ return morningArchive?(data?{asOf:data.asOf,headers:data.headers,rows:data.rows}:null):pick(data,parts);
 }
