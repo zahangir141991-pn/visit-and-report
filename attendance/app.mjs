@@ -181,7 +181,56 @@ function setupDialog(id){const d=devices().find(d=>d.id===id);if(!d)return;const
 function manualDialog(){openDialog('Manual attendance','<form data-form="punch" class="form-grid">'+select('Employee','employee',employees().map(e=>[e.id,e.name]),'', 'Select employee')+input('Date','date',C.today(),'date',true)+input('Time','time',C.timeNow(),'time',true)+select('Punch type','direction',[['in','Check-in'],['out','Check-out']],'in')+actions('Save attendance')+'</form>')}
 function leaveDialog(){openDialog('New leave request','<form data-form="leave" class="form-grid">'+select('Employee','employee',employees().map(e=>[e.id,e.name]),'','Select employee')+input('From','from',C.today(),'date',true)+input('To','to',C.today(),'date',true)+'<label class="wide">Reason<textarea name="reason" required maxlength="500"></textarea></label>'+actions('Submit request')+'</form>')}
 function pushDialog(id){const d=devices().find(d=>d.id===id);if(!d)return;if(!C.connectionState(d,state.records,Date.now(),rules().heartbeatSeconds).supportsPush){notify('An online receiver v2 or local connector is required.',true);return}const candidates=employees().filter(e=>!e.deleted&&e.active!==false).sort((a,b)=>String(a.name).localeCompare(String(b.name)));openDialog('Push users · '+d.name,'<form data-form="push" data-device="'+E(d.id)+'"><p class="hint">Sends device user IDs and display names. Fingerprints and face templates remain on the machine.</p><div class="selection-tools"><span>Select employees</span><button type="button" class="secondary small" data-action="select-users">Select all</button></div><div class="check-list">'+candidates.map(e=>'<label><input type="checkbox" name="employees" value="'+E(e.id)+'"><span>'+E(e.name)+'</span><small>'+E(e.code)+' · '+E(e.branch)+'</small></label>').join('')+'</div>'+actions('Queue user push')+'</form>','DEVICE USER SYNC')}
-async function commit(updates){if(!auth?.currentUser||state.closed)throw Error('Your session has ended. Reopen Attendance from DMS.');if(!state.connected||navigator.onLine===false)throw Error('You are offline. Reconnect before saving.');const gen=state.generation;const t=setTimeout(()=>notify('Awaiting server confirmation. Keep this form open; do not submit it again.'),12000);try{await db.ref('attendance/records').update(updates);if(gen!==state.generation||state.closed)throw Error('The session ended before confirmation. Reopen Attendance to verify.')}finally{clearTimeout(t)}}
+async function saveAttendanceViaRest(updates, current){
+ const parent=window.parent;
+ const base=parent.firebase.app().options.databaseURL;
+ const endpoint=new URL('attendance/records.json',base.replace(/\/$/,'')+'/');
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),12000);
+ let url;
+ try{
+  url=await withTimeout(parent.authenticatedDatabaseUrl(endpoint.href),10000,'Attendance sign-in could not be checked. Try again.');
+  if(!current())throw Error('Your session has ended. Reopen Attendance from DMS.');
+  const response=await fetch(url,{
+   method:'PATCH',headers:{'Content-Type':'application/json'},
+   credentials:'omit',body:JSON.stringify(updates),signal:controller.signal
+  });
+  if(response.status===401||response.status===403)throw Error('Attendance save permission was denied. Sign in again and retry.');
+  if(!response.ok)throw Error('Attendance server rejected the save ('+response.status+').');
+ }catch(error){
+  if(error.name==='AbortError'||error instanceof TypeError)throw Error('Attendance server did not confirm the save. Check the record before submitting again.');
+  throw error;
+ }finally{clearTimeout(timeout)}
+ if(!current()||state.connected)return;
+ const updatedAt=state.updatedAt;
+ void (async()=>{
+  const refresh=new AbortController();
+  const timer=setTimeout(()=>refresh.abort(),12000);
+  try{
+   const response=await fetch(url,{cache:'no-store',credentials:'omit',signal:refresh.signal});
+   if(!response.ok)return;
+   const records=await response.json();
+   if(current()&&!state.connected&&state.updatedAt===updatedAt){
+    state.records=C.cleanRecords(records);state.updatedAt=Date.now();scheduleRender();
+   }
+  }catch(error){console.warn('Attendance refresh after save failed:',error.message)}
+  finally{clearTimeout(timer)}
+ })();
+}
+async function commit(updates){
+ const account=auth?.currentUser;
+ if(!account||state.closed)throw Error('Your session has ended. Reopen Attendance from DMS.');
+ if(navigator.onLine===false)throw Error('Your browser has no internet connection. Reconnect before saving.');
+ const generation=state.generation;
+ const current=()=>!state.closed&&generation===state.generation&&auth.currentUser===account;
+ const timer=setTimeout(()=>notify('Awaiting server confirmation. Keep this form open; do not submit it again.'),12000);
+ try{
+  // Decide before sending so the same edit is never sent by both transports.
+  if(state.connected)await db.ref('attendance/records').update(updates);
+  else await saveAttendanceViaRest(updates,current);
+  if(!current())throw Error('The session ended before confirmation. Reopen Attendance to verify.');
+ }finally{clearTimeout(timer)}
+}
 async function saveRecord(kind,data,id){if(id&&/[.#$\[\]\/]/.test(id))throw Error('Invalid record ID.');let value={...data},merge={updates:{},ids:[]};if(kind==='employee'){const input={...employees().find(e=>e.id===id),...data};merge=C.prepareDmMerge(state.records,input,id);value=C.validateEmployee(input,employees().filter(e=>!merge.ids.includes(e.id)),id);}else if(kind==='device')value=C.validateDevice(data,devices(),id);else if(kind==='settings')value=C.validateRules(data);else if(kind==='punch'){if(!employees().some(e=>e.id===data.employee)||!C.validDate(data.date)||!C.validTime(data.time)||!['in','out'].includes(data.direction))throw Error('Select a valid employee, date, time and punch type.');if(records('punch').some(p=>p.employee===data.employee&&p.date===data.date&&p.time===data.time&&C.punchDirection(p)===data.direction))throw Error('This attendance punch already exists.');value.source='Manual';}else if(kind==='leave'){if(!employees().some(e=>e.id===data.employee)||!C.validDate(data.from)||!C.validDate(data.to)||data.from>data.to||!data.reason)throw Error('Select a valid employee, leave dates and reason.');if(!id)value.status='Pending';}else if(kind==='holiday'){if(!C.validDate(data.date)||!data.name?.trim())throw Error('Enter a holiday name and valid date.');}else throw Error('Unsupported record type.');const key=kind==='settings'?'settings':kind==='holiday'?'holiday_'+data.date:kind==='punch'?'p_'+data.employee+'_'+data.date+'_'+data.time.replaceAll(':','')+'_'+data.direction:id||crypto.randomUUID();value={...(id?state.records.find(r=>r.id===id):{}),...value,kind,updatedAt:new Date().toISOString()};delete value.id;await commit({...merge.updates,[key]:value});return key;}
 async function queueOperation(device,action,employeeIds=[]){const d=devices().find(v=>v.id===device),connection=d&&C.connectionState(d,state.records,Date.now(),rules().heartbeatSeconds);if(!d||!connection.online||Number(connection.status.protocolVersion)<2)throw Error('Connect the upgraded device receiver first.');if(!['upsert_user','pull_attendance','inspect_users'].includes(action))throw Error('Unsupported device operation.');if(action==='upsert_user'&&!connection.supportsPush)throw Error('User push is not supported by this connection.');const updates={},created=new Date().toISOString();if(action==='upsert_user'){if(!employeeIds.length||employeeIds.length>100)throw Error('Select between 1 and 100 employees per batch.');for(const id of new Set(employeeIds)){const e=employees().find(e=>e.id===id);if(!e||e.deleted||!C.safeDeviceCode(e.code))throw Error('An employee has an invalid device user ID.');if(state.records.some(j=>j.kind==='pushjob'&&j.device===device&&j.employee===id&&['Queued','Sent'].includes(j.status)))throw Error(e.name+' already has a pending push.');updates[crypto.randomUUID()]={kind:'pushjob',action,device,employee:id,code:String(e.code),name:e.deviceName||e.name,status:'Queued',created,requestedBy:auth.currentUser.uid};}}else{if(state.records.some(j=>j.kind==='syncjob'&&j.device===device&&j.action===action&&['Queued','Sent'].includes(j.status)))throw Error('This device already has a pending request.');updates[crypto.randomUUID()]={kind:'syncjob',action,device,status:'Queued',created,requestedBy:auth.currentUser.uid};}await commit(updates);}
 function download(name,content,type='text/csv;charset=utf-8'){const url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}
