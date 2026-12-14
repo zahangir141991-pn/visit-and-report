@@ -5801,6 +5801,7 @@ function morningColumnMap(headers){
         mtdCashIn: morningHeaderIndex(headers,['MTD_CASH_IN','MTD Cash In','MTD CashIn']),
         mtdCashOut: morningHeaderIndex(headers,['MTD_CASH_OUT','MTD Cash Out','MTD CashOut']),
         islamicCico: morningHeaderIndex(headers,['MTD Islamic CICO','Islamic CICO','MTD Islamic Cico','Islamic Cash In Cash Out']),
+        lastMonthTxn: morningHeaderIndex(headers,['LAST_MONTH_TXN','Last Month Transaction','Previous Month TXN','PREV_MONTH_TXN','LAST_MONTH_TOTAL_TXN','Last Month Lenden']),
         ltdTxn: morningHeaderIndex(headers,['LTD_TXN','LTD Txn','LTD Transaction','LTD TXN Count','LTD Transaction Count']),
         lastDayTxn: morningHeaderIndex(headers,['LAST_DAY_TXN','Last Day Txn','Last Day Transaction']),
         lastDayCashIn: morningHeaderIndex(headers,['LAST_DAY_CASH_IN','Last Day CI','Last Day Cash In Amount','Last Day CI Amt']),
@@ -6127,7 +6128,7 @@ function parseMorningNumber(value){
     const cleaned=String(value??'').replace(/,/g,'').replace(/[^0-9.\-]/g,''); const n=Number(cleaned); return Number.isFinite(n)?n:0;
 }
 function formatMorningNumber(n){return Math.round(Number(n||0)).toLocaleString('en-IN',{minimumFractionDigits:0,maximumFractionDigits:0});}
-const reportTableUi={morning:{sortKey:'',sortDir:1},afternoon:{sortKey:'',sortDir:1}};
+const reportTableUi={morning:{sortKey:'lastMonthTxn',sortDir:-1},afternoon:{sortKey:'',sortDir:1}};
 const reportRenderTimers={morning:0,afternoon:0};
 function scheduleReportRender(report){
     clearTimeout(reportRenderTimers[report]);
@@ -6141,14 +6142,14 @@ function setReportTableSort(report,key){
     report==='morning'?renderMorningReport():renderAfternoonReport();
 }
 function clearReportTableFilters(report){
-    const state=reportTableUi[report];if(!state)return;state.sortKey='';state.sortDir=1;
+    const state=reportTableUi[report];if(!state)return;state.sortKey=report==='morning'?'lastMonthTxn':'';state.sortDir=report==='morning'?-1:1;
     report==='morning'?renderMorningReport():renderAfternoonReport();
 }
 function applyReportTableUi(report,rows,cols,isZeroRow,zeroTxn){
     const state=reportTableUi[report]||{sortKey:'',sortDir:1};let output=rows.slice();
     const sortCol=cols.find(c=>c.key===state.sortKey);if(sortCol)output.sort((a,b)=>{const av=sortCol.value(a),bv=sortCol.value(b),an=parseMorningNumber(av),bn=parseMorningNumber(bv),numeric=sortCol.number===true;const cmp=numeric?(an-bn):String(av).localeCompare(String(bv),undefined,{numeric:true,sensitivity:'base'});return cmp*state.sortDir;});
-    // Keep ZERO B2B first even after a user sorts another column. Stable sort preserves order inside each group.
-    if(isZeroRow)output.sort((a,b)=>{const az=!!isZeroRow(a),bz=!!isZeroRow(b);return Number(bz)-Number(az)||(az&&bz&&zeroTxn?zeroTxn(b)-zeroTxn(a):0);});
+    // In Morning Report, the selected sort applies to every row.
+    if(isZeroRow&&!(report==='morning'&&sortCol))output.sort((a,b)=>{const az=!!isZeroRow(a),bz=!!isZeroRow(b);return Number(bz)-Number(az)||(az&&bz&&zeroTxn?zeroTxn(b)-zeroTxn(a):0);});
     return output;
 }
 const reportPaging={morning:{page:1,size:25,signature:''},afternoon:{page:1,size:25,signature:''}};
@@ -6294,6 +6295,7 @@ function renderMorningReport(){
         {title:'LAST_DAY_B2BR',key:'lastDayB2br',number:true,value:r=>map.lastDayB2br>=0?formatMorningNumber(parseMorningNumber(r[map.lastDayB2br])):'—'},
         {title:'LAST_DAY_B2BS',key:'lastDayB2bs',number:true,value:r=>map.lastDayB2bs>=0?formatMorningNumber(parseMorningNumber(r[map.lastDayB2bs])):'—'},
         {title:'MTD_TXN',key:'mtdTxn',number:true,value:r=>map.mtdTxn>=0?formatMorningNumber(parseMorningNumber(r[map.mtdTxn])):''},
+        ...(map.lastMonthTxn>=0?[{title:'LAST_MONTH_TXN',key:'lastMonthTxn',number:true,value:r=>formatMorningNumber(parseMorningNumber(r[map.lastMonthTxn]))}]:[]),
         {title:'MTD ISLAMIC CICO',key:'islamicCico',number:true,value:r=>map.islamicCico>=0?formatMorningNumber(parseMorningNumber(r[map.islamicCico])):''},
         {title:'LAST_DAY_TXN',key:'lastDayTxn',number:true,value:r=>map.lastDayTxn>=0?formatMorningNumber(parseMorningNumber(r[map.lastDayTxn])):''},
         {title:'LAST_DAY_CASH_IN',key:'lastDayCashIn',number:true,value:r=>map.lastDayCashIn>=0?formatMorningNumber(parseMorningNumber(r[map.lastDayCashIn])):''},
