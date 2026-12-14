@@ -22,6 +22,7 @@
   function compare(current, prior) {
     const now = morningColumnMap(current.headers);
     const before = morningColumnMap(prior.headers);
+    if (now.status < 0) throw new Error('বর্তমান Morning Report-এ Account Status কলাম নেই। Active উদ্যোক্তা যাচাই করা যাচ্ছে না।');
     if (['dso','agent','agentName', ...fields].some(key => now[key] < 0)) {
       throw new Error('The current Morning Report must include DSO, AGENT, AGENTNAME and all five MTD columns.');
     }
@@ -39,7 +40,8 @@
       return index;
     }
     const earlier = byAgent(prior, before);
-    return Array.from(byAgent(current, now), ([agent, row]) => {
+    const active = {...current, rows: current.rows.filter(row => morningRowIsActive(row, now))};
+    return Array.from(byAgent(active, now), ([agent, row]) => {
       const baseline = amount(earlier.get(agent)?.[before.mtdTxn]);
       const latest = amount(row[now.mtdTxn]);
       const dso = normalizeScopeWallet(row[now.dso]);
