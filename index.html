@@ -1546,6 +1546,11 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
                     <button id="degrowth-generate" class="btn" type="submit">Generate Report</button>
                 </form>
                 <p id="degrowth-status" role="status"></p>
+                <form id="degrowth-archive" class="card compact-filter-panel" hidden>
+                    <label for="degrowth-archive-file">Original Morning Excel covering MTD through <strong id="degrowth-archive-date"></strong></label>
+                    <input type="file" id="degrowth-archive-file" accept=".xlsx,.xls,.xlsb" required>
+                    <button type="submit" class="btn" id="degrowth-archive-save">Save to Morning Archive</button>
+                </form>
                 <div id="degrowth-result" hidden>
                     <div class="compact-filter-panel">
                         <div class="filter-grid">
