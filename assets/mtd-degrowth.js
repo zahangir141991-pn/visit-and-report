@@ -63,7 +63,13 @@
   function render() {
     const allowed = $('dss').value ? getAssignedDsoWalletsForDss($('dss').value) : null;
     const scoped = allowed ? records.filter(row => allowed.has(row.dso)) : records;
-    syncOptions($('dso'), [...new Set(scoped.map(row => row.dso))].sort(), 'All DSO');
+    const role = getRoleInfo();
+    if (role.role === 'DSO') {
+      const wallet = normalizeScopeWallet(role.dsoWallet);
+      $('dso').replaceChildren(new Option(wallet, wallet));
+    } else {
+      syncOptions($('dso'), [...new Set(scoped.map(row => row.dso))].sort(), 'All DSO');
+    }
     const rows = scoped.filter(row => !$('dso').value || row.dso === $('dso').value);
     $('count').textContent = rows.length.toLocaleString() + ' degrowth Uddokta';
     $('body').innerHTML = rows.map(row => '<tr>' + [row.dso, row.agent, row.name,
@@ -94,8 +100,13 @@
   }
 
   async function loadMorningByDate(date) {
-    const archived = await firebaseRestReadFresh('morning_report_chunks/by_date/' + date);
-    const report = archived || await firebaseRestReadFresh('morning_report_current');
+    let report;
+    if (getRoleInfo().role === 'DSO') {
+      report = await securePrivateRead('morning_report_archive/' + date);
+    } else {
+      report = await firebaseRestReadFresh('morning_report_chunks/by_date/' + date)
+        || await firebaseRestReadFresh('morning_report_current');
+    }
     if (report?.asOf !== date) {
       const error = new Error('Morning Report পাওয়া যায়নি। MTD তারিখ: ' + date);
       error.missingDate = date;
@@ -106,7 +117,7 @@
 
   async function generate(event) {
     event.preventDefault();
-    if (!['Admin','DM'].includes(getRoleInfo().role)) return;
+    if (!['Admin','DM','DSO'].includes(getRoleInfo().role)) return;
     const date = $('date').value;
     const priorDate = previousDate(date);
     if (!priorDate || date > getDhakaToday()) {
@@ -227,6 +238,9 @@
   }
 
   window.openMtdDegrowthReport = () => {
+    const ownOnly = getRoleInfo().role === 'DSO';
+    $('dss').parentElement.hidden = ownOnly;
+    $('dso').disabled = ownOnly;
     $('date').max = getDhakaToday();
     if (!$('date').value) {
       $('date').value = DmsTargets.morningAsOf(getDhakaToday());
