@@ -87,11 +87,12 @@
       syncOptions($('dso'), [...new Set(scoped.map(row => row.dso))].sort(), 'All DSO');
     }
     const rows = scoped.filter(row => !$('dso').value || row.dso === $('dso').value);
-    $('dss-summary').hidden = role.role === 'DSO';
-    if (role.role !== 'DSO') {
-      renderSummary($('dss-summary-body'), rows, row => getDssNameForWallet(row.dso) || 'Unassigned');
-    }
-    renderSummary($('dso-summary-body'), rows, row => row.dso);
+    const view = $('summary-view').value;
+    $('dss-summary').hidden = view !== 'dss' || role.role === 'DSO';
+    $('dso-summary').hidden = view !== 'dso';
+    $('details').hidden = !$('dss-summary').hidden || !$('dso-summary').hidden;
+    if (!$('dss-summary').hidden) renderSummary($('dss-summary-body'), rows, row => getDssNameForWallet(row.dso) || 'Unassigned');
+    if (!$('dso-summary').hidden) renderSummary($('dso-summary-body'), rows, row => row.dso);
     $('count').textContent = rows.length.toLocaleString() + ' degrowth Uddokta';
     $('body').innerHTML = rows.map(row => '<tr>' + [row.dso, row.agent, row.name,
       formatMorningNumber(row.baseline), formatMorningNumber(row.latest),
@@ -262,6 +263,9 @@
     const ownOnly = getRoleInfo().role === 'DSO';
     $('dss').parentElement.hidden = ownOnly;
     $('dso').disabled = ownOnly;
+    $('dss-view-option').hidden = ownOnly;
+    $('dss-view-option').disabled = ownOnly;
+    if (ownOnly && $('summary-view').value === 'dss') $('summary-view').value = '';
     $('date').max = getDhakaToday();
     if (!$('date').value) {
       $('date').value = DmsTargets.morningAsOf(getDhakaToday());
@@ -270,6 +274,7 @@
   };
   window.clearMtdDegrowthReport = () => {
     $('form').reset();
+    $('summary-view').value = '';
     syncDates();
     syncOptions($('dss'), [], 'All DSS');
   };
@@ -278,4 +283,5 @@
   $('form').addEventListener('change', syncDates);
   $('dss').addEventListener('change', () => { $('dso').value = ''; render(); });
   $('dso').addEventListener('change', render);
+  $('summary-view').addEventListener('change', render);
 })();
