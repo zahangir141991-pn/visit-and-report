@@ -1540,10 +1540,9 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
                 <form id="degrowth-form" class="card compact-filter-panel">
                     <div class="filter-grid">
                         <div><label for="degrowth-date">Current MTD through</label><input id="degrowth-date" type="date" required></div>
-                        <div><label for="degrowth-current-file">Current Excel (optional)</label><input id="degrowth-current-file" type="file" accept=".xlsx,.xls,.xlsb"></div>
-                        <div><label for="degrowth-prior-file">Previous Excel (<span id="degrowth-prior-date">—</span>)</label><input id="degrowth-prior-file" type="file" accept=".xlsx,.xls,.xlsb" required></div>
+                        <div><label>Previous MTD through</label><output id="degrowth-prior-date" for="degrowth-date">—</output></div>
                     </div>
-                    <p>Use the Excel files for the dates shown. If you leave Current Excel empty, DMS uses the latest Morning Report when its MTD date matches.</p>
+                    <p>Uses the daily Morning Reports saved for these MTD dates.</p>
                     <button id="degrowth-generate" class="btn" type="submit">Generate Report</button>
                 </form>
                 <p id="degrowth-status" role="status"></p>
@@ -5831,7 +5830,7 @@ async function saveReportInParallelChunks(reportType,payload,targetSnapshot){
     const meta=Object.assign({},payload,{rows:[],chunked:true,chunkRoot,chunkCount:chunks.length,rowCount:rows.length,schemaVersion:3,dsoShards:dsoColumn>=0});
     paintUploadProgress(97,'Final data confirmation...');
     const savedResponse=targetSnapshot
-      ? await firebaseRestWrite('',JSON.stringify({[reportType+'_report_current']:meta,['dms_target_tracking/'+targetSnapshot.date.slice(0,7)+'/history/'+targetSnapshot.date]:targetSnapshot.groups,...Object.fromEntries(Object.entries(targetSnapshot.metrics||{}).map(([metric,rows])=>['dms_target_tracking/'+targetSnapshot.date.slice(0,7)+'/metrics/'+metric+'/history/'+targetSnapshot.date,rows]))}),'PATCH')
+      ? await firebaseRestWrite('',JSON.stringify({[reportType+'_report_current']:meta,['morning_report_chunks/by_date/'+targetSnapshot.date]:meta,['dms_target_tracking/'+targetSnapshot.date.slice(0,7)+'/history/'+targetSnapshot.date]:targetSnapshot.groups,...Object.fromEntries(Object.entries(targetSnapshot.metrics||{}).map(([metric,rows])=>['dms_target_tracking/'+targetSnapshot.date.slice(0,7)+'/metrics/'+metric+'/history/'+targetSnapshot.date,rows]))}),'PATCH')
       : await firebaseRestWrite(reportType+'_report_current',JSON.stringify(meta),'PUT');
     let savedMeta=meta;try{const response=JSON.parse(savedResponse);const parsed=targetSnapshot?response[reportType+'_report_current']:response;if(parsed&&Number.isFinite(Number(parsed.uploadedAt))&&Number(parsed.uploadedAt)>0)savedMeta=parsed;}catch(_){}
     if(!Number.isFinite(Number(savedMeta.uploadedAt))||Number(savedMeta.uploadedAt)<=0)savedMeta=Object.assign({},savedMeta,{uploadedAt:Date.now()});
