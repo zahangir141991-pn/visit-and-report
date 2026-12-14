@@ -265,11 +265,11 @@ function withTimeout(promise,ms,message){let t;return Promise.race([Promise.reso
 async function start(){
  const phase=value=>window.attendanceBoot.phase(value);
  if(window.parent===window){window.attendanceBoot.fail('Open Attendance from an Admin or DM session in DMS.');return;}
- let handshakeTimer,unsubAuth,recordsRead;
+ let handshakeTimer,unsubAuth,recordsRead,deviceStatusRead,refreshDeviceStatus;
  const stop=()=>{
   if(state.closed)return;
   state.closed=true;state.generation++;state.records=[];state.identity=null;state.received=false;
-  clearTimeout(dataTimer);clearTimeout(handshakeTimer);recordsRead?.abort();
+  clearTimeout(dataTimer);clearTimeout(handshakeTimer);recordsRead?.abort();deviceStatusRead?.abort();
   unsubRecords?.();unsubConnected?.();unsubAuth?.();closeDialog();phase('closed');
  };
  window.addEventListener('pagehide',stop,{once:true});
@@ -295,6 +295,32 @@ async function start(){
    unsubAuth=auth.onAuthStateChanged(user=>{if(user?.uid!==account.uid)stop();});
    unsubConnected=watch('.info/connected',snap=>{state.connected=snap.val()===true;updateStatus();});
    const current=()=>!state.closed&&auth.currentUser===account;
+   refreshDeviceStatus=async()=>{
+    if(!current()||!state.received||state.connected||deviceStatusRead||document.hidden
+      ||navigator.onLine===false||!['dashboard','devices'].includes(state.page))return;
+    const controller=new AbortController();
+    deviceStatusRead=controller;
+    const timeout=setTimeout(()=>controller.abort(),10000);
+    try{
+     const parent=window.parent;
+     const endpoint=new URL('attendance/records.json',parent.firebase.app().options.databaseURL.replace(/\/$/,'')+'/');
+     endpoint.searchParams.set('orderBy',JSON.stringify('kind'));
+     endpoint.searchParams.set('equalTo',JSON.stringify('deviceStatus'));
+     const url=await withTimeout(parent.authenticatedDatabaseUrl(endpoint.href),8000,'Attendance status authentication timed out.');
+     if(!current()||state.connected||controller.signal.aborted)return;
+     const response=await fetch(url,{cache:'no-store',credentials:'omit',signal:controller.signal});
+     if(!response.ok)return;
+     const statuses=C.cleanRecords(await response.json()).filter(record=>record.kind==='deviceStatus');
+     if(!current()||state.connected)return;
+     state.records=[...state.records.filter(record=>record.kind!=='deviceStatus'),...statuses];
+     scheduleRender();
+    }catch(error){
+     if(error.name!=='AbortError')console.warn('Device status refresh unavailable:',error.message);
+    }finally{
+     clearTimeout(timeout);
+     if(deviceStatusRead===controller)deviceStatusRead=null;
+    }
+   };
    const acceptRecords=records=>{
     if(!current())return;
     clearTimeout(dataTimer);
@@ -338,7 +364,7 @@ async function start(){
  phase('waiting');
  handshakeTimer=setTimeout(()=>window.attendanceBoot.fail('DMS session verification timed out. Try again.'),15000);
  window.parent.postMessage({type:'DMS_ATTENDANCE_READY'},location.origin);
- let reportAfterNoon=C.timeNow()>='12:00';setInterval(()=>{updateStatus();const afterNoon=C.timeNow()>='12:00';if(state.received&&canDraw()&&(['dashboard','devices'].includes(state.page)||(state.page==='reports'&&afterNoon!==reportAfterNoon)))render();reportAfterNoon=afterNoon;const now=C.today();if(now!==state.lastDay){if(state.overviewDate===state.lastDay)state.overviewDate=now;state.lastDay=now;scheduleRender()}},15000);}
+ let reportAfterNoon=C.timeNow()>='12:00';setInterval(()=>{updateStatus();void refreshDeviceStatus?.();const afterNoon=C.timeNow()>='12:00';if(state.received&&canDraw()&&(['dashboard','devices'].includes(state.page)||(state.page==='reports'&&afterNoon!==reportAfterNoon)))render();reportAfterNoon=afterNoon;const now=C.today();if(now!==state.lastDay){if(state.overviewDate===state.lastDay)state.overviewDate=now;state.lastDay=now;scheduleRender()}},15000);}
 start().catch(()=>window.attendanceBoot.fail('The secure connection could not start. Check your Internet connection and try again.'));
 
 document.addEventListener('change',event=>{if(event.target.dataset.employeeSelect){const id=event.target.dataset.employeeSelect;state.employeeSelected=event.target.checked?[...new Set([...state.employeeSelected,id])]:state.employeeSelected.filter(v=>v!==id);render();return;}const f=event.target.closest('[data-form="device-employees"]');if(!f||event.target.name!=='device')return;const d=devices().find(d=>d.id===event.target.value);f.elements.branch.value=d?.location||'';updateDeviceImportPreview();});
