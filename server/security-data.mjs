@@ -13,15 +13,109 @@ export function securityScope(id,assignments={}){
 }
 const pick=(value,parts)=>parts.reduce((v,p)=>v&&typeof v==='object'?v[p]:null,value)??null;
 const filter=(data,predicate)=>Object.fromEntries(Object.entries(data||{}).filter(([,r])=>r&&predicate(r)));
+async function dssReportSummary(path, id, read) {
+  const denied = () => Object.assign(Error('Data permission required'), {status:403});
+  if (!securityScope(id).dss) throw denied();
+  const [,kind,date,extra] = path.split('/');
+  if (extra !== undefined || !['morning','afternoon','degrowth'].includes(kind)
+      || (kind === 'degrowth' ? !/^\d{4}-\d{2}-\d{2}$/.test(date || '') : date !== undefined)) throw denied();
+  const {wallets} = securityScope(id, await read('dss_dso_assignments_common'));
+  const normalize = value => String(value ?? '').normalize('NFKC').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const index = (headers, aliases) => headers.findIndex(header => aliases.includes(normalize(header)));
+  const amount = value => Number(String(value ?? '').replace(/,/g,'').trim()) || 0;
+  const agent = value => String(value ?? '').trim().replace(/^(\+?88)(?=01\d{9}$)/,'');
+  async function snapshot(report, asOf) {
+    const current = report + '_report_current';
+    const prefix = report + '_report_chunks/';
+    let data = asOf ? await read(prefix + 'by_date/' + asOf) : null;
+    if (!data) data = await read(current);
+    if (!data || (asOf && data.asOf !== asOf)) throw Error('Morning Report পাওয়া যায়নি: ' + (asOf || 'latest'));
+    const headers = Array.isArray(data.headers) ? data.headers : [];
+    const dso = index(headers,['DSO','DSOWALLET','DSONUMBER','DSONO','DSOID']);
+    if (dso < 0) throw Error('Report is missing the DSO column.');
+    let rows = Array.isArray(data.rows) ? data.rows : [];
+    if (data.chunked) {
+      const root = data.chunkRoot;
+      if (typeof root !== 'string' || !root.startsWith(prefix) || !/^\w+\/[-\w]+$/.test(root)
+          || !Number.isInteger(data.chunkCount) || data.chunkCount < 0 || data.chunkCount > 250) throw Error('Invalid report manifest');
+      rows = [];
+      const paths = data.dsoShards === true ? Array.from(wallets,w=>root+'/by_dso/'+w)
+        : Array.from({length:data.chunkCount},(_,i)=>root+'/chunk_'+i);
+      for (let i=0; i<paths.length; i+=8) {
+        const parts = await Promise.all(paths.slice(i,i+8).map(key=>read(key)));
+        for (const part of parts) if (Array.isArray(part)) rows.push(...part);
+      }
+    }
+    return {headers, rows:rows.filter(row=>Array.isArray(row)&&wallets.has(wallet(row[dso]))), dso};
+  }
+  const groups = new Map();
+  const tally = (dso,type,values) => {
+    const key=dso+'|'+type;
+    if(!groups.has(key))groups.set(key,{dso,type});
+    const group=groups.get(key);
+    for(const [metric,value] of Object.entries(values))group[metric]=(group[metric]||0)+value;
+  };
+  if (!wallets.size) return {wallets:[],groups:[]};
+  const agentColumns=['AGENT','AGENTNUMBER','UDDOKTANUMBER','UDDOKTANO','UDDOKTAMOBILE'];
+  const txnColumns=['MTDTXN','MTDTRANSACTION','MTDTXNCOUNT','MTDTRANSACTIONCOUNT'];
+  const morning = await snapshot('morning',kind==='degrowth'?date:null);
+  const ma=index(morning.headers,agentColumns),mt=index(morning.headers,txnColumns);
+  const status=index(morning.headers,['STATUS','ACCOUNTSTATUS','UDDOKTAACCOUNTSTATUS','AGENTACCOUNTSTATUS','UDDOKTASTATUS','AGENTSTATUS']);
+  if(ma<0||mt<0||status<0)throw Error('Morning Report requires Agent, MTD_TXN and Account Status.');
+  const active = row=>normalize(row[status])==='ACTIVE';
+  const ci=index(morning.headers,['MTDCASHIN']),co=index(morning.headers,['MTDCASHOUT']);
+  const type = row=>amount(row[co])>amount(row[ci])?'cash-out':'cash-in';
+  if (kind==='degrowth') {
+    const [year,month,day]=date.split('-').map(Number);
+    const prior=new Date(Date.UTC(year,month-2,day));
+    if(prior.getUTCDate()!==day)throw Error('Select a date that exists in the previous month.');
+    const baseline=await snapshot('morning',prior.toISOString().slice(0,10));
+    const pa=index(baseline.headers,agentColumns),pt=index(baseline.headers,txnColumns);
+    if(pa<0||pt<0)throw Error('Previous Morning Report requires Agent and MTD_TXN.');
+    const earlier=new Map(baseline.rows.map(row=>[agent(row[pa]),amount(row[pt])]));
+    for(const row of morning.rows){
+      const key=agent(row[ma]),previous=earlier.get(key),current=amount(row[mt]);
+      if(active(row)&&key&&previous>0&&current>=0&&previous>current&&String(row[mt]??'').trim())
+        tally(wallet(row[morning.dso]),'all',{count:1,decline:previous-current,previous,current});
+    }
+  } else if (kind==='morning') {
+    const last=index(morning.headers,['LASTDAYTXN','LASTDAYTRANSACTION']);
+    const balance=index(morning.headers,['BALANCE','OPENINGBALANCE','EMONEYBALANCE']);
+    const [lr,ls,mr,ms]=['LASTDAYB2BR','LASTDAYB2BS','MTDB2BR','MTDB2BS'].map(key=>index(morning.headers,[key,key+'AMT',key+'AMOUNT']));
+    const low=(row,txn,r,s)=>r>=0&&s>=0&&amount(row[txn])>0&&amount(row[r])+amount(row[s])<5000;
+    for(const row of morning.rows){
+      const dso=wallet(row[morning.dso]), category=type(row), isActive=active(row);
+      const lastZero=low(row,last,lr,ls), mtdZero=low(row,mt,mr,ms);
+      const values={count:Number(isActive&&!!agent(row[ma])),txn:amount(row[mt]),lastDay:amount(row[last]),cashIn:amount(row[ci]),cashOut:amount(row[co]),balance:category==='cash-out'?amount(row[balance]):0,lastZero:Number(isActive&&lastZero),mtdZero:Number(isActive&&mtdZero)};
+      for(const label of ['all',category,...(lastZero?['zero-last']:[]),...(mtdZero?['zero-mtd']:[])])tally(dso,label,values);
+    }
+  } else {
+    const evening=await snapshot('afternoon');
+    const ae=index(evening.headers,agentColumns),tx=index(evening.headers,['TOTALTXN','TOTALTRANSACTION']);
+    const [ie,oe,be,rs,ss]=[['CASHIN'],['CASHOUT'],['BALANCE','EMONEYBALANCE'],['B2BR','B2BRAMT','B2BRAMOUNT'],['B2BS','B2BSAMT','B2BSAMOUNT']].map(keys=>index(evening.headers,keys));
+    if (ae<0||tx<0) throw Error('Evening Report requires Agent and TOTAL_TXN.');
+    const activeByAgent=new Map(morning.rows.filter(row=>active(row)&&agent(row[ma])).map(row=>[wallet(row[morning.dso])+'|'+agent(row[ma]),type(row)]));
+    for(const row of evening.rows){
+      const dso=wallet(row[evening.dso]),category=activeByAgent.get(dso+'|'+agent(row[ae]));
+      if(!category)continue;
+      const zero=rs>=0&&ss>=0&&amount(row[tx])>0&&amount(row[rs])+amount(row[ss])<5000;
+      const values={count:1,txn:amount(row[tx]),cashIn:amount(row[ie]),cashOut:amount(row[oe]),balance:amount(row[be]),b2br:amount(row[rs]),b2bs:amount(row[ss]),zero:Number(zero)};
+      for(const label of ['all',category,...(zero?['zero-last']:[])])tally(dso,label,values);
+    }
+  }
+  return {wallets:Array.from(wallets).sort(),groups:Array.from(groups.values())};
+}
+
 export async function secureData(input,id,read){
  const path=String(input.path||'');if(!/^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(path)||path.length>240)throw Object.assign(Error('Data permission required'),{status:403});
+ if(path.split('/')[0]==='dss_report_summary')return dssReportSummary(path,id,read);
  const [section,...parts]=path.split('/');
  const assignments=DSS_USERS[id]?await read('dss_dso_assignments_common'):{};
  const s=securityScope(id,assignments),owned=r=>s.all||s.wallets.has(wallet(r.dsoWallet||r.dsoNumber));
  const visitOwned=r=>s.all||String(r.user||'').toLowerCase()===id||(!s.dss&&owned(r));
  let data;
  const morningArchive=section==='morning_report_archive';
- if(morningArchive&&((!s.own&&!s.dss)||parts.length!==1||!/^\d{4}-\d{2}-\d{2}$/.test(parts[0])))throw Object.assign(Error('Data permission required'),{status:403});
+ if(morningArchive&&(!s.own||parts.length!==1||!/^\d{4}-\d{2}-\d{2}$/.test(parts[0])))throw Object.assign(Error('Data permission required'),{status:403});
  if(morningArchive||['uddokta_master','morning_report_current','afternoon_report_current'].includes(section)){
   if(!morningArchive&&(s.dss||(!s.all&&!s.own)))return parts.length?null:section==='uddokta_master'?{}:{headers:[],rows:[]};
   data=morningArchive?await read('morning_report_chunks/by_date/'+parts[0]):await read(section);
