@@ -1,6 +1,6 @@
 // Dedicated, disabled-by-default DMS report ingestion Worker.
 // Never add credentials, report rows or Gmail attachments to a repository.
-import { firebase, databaseUrl } from '../firebase-service.mjs';
+import { firebase, databaseUrl } from './firebase-service.mjs';
 
 const TYPES = ['Morning', 'Noon', 'Afternoon', 'Evening', 'Night'];
 const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
