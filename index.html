@@ -1173,6 +1173,7 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
 #view-mtd-degrowth .degrowth-summary-table {min-width:300px}
 #view-mtd-degrowth .degrowth-summary-table tbody th {position:static;text-align:left;background:transparent}
 </style>
+<script defer src="assets/dss-report-summary.js?build={{ site.github.build_revision }}"></script>
 <script defer src="assets/mtd-degrowth.js?build={{ site.github.build_revision }}"></script>
 </head>
 <body style="margin:0;background:#f8fafc;color:#0f172a;min-height:100vh;">
@@ -1589,6 +1590,21 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
                 </div>
             </div>
 
+
+            <div id="view-dss-report-summary" class="page hidden" aria-hidden="true">
+                <div class="section-head"><h2 id="dss-report-title"></h2></div>
+                <div class="card compact-filter-panel"><div class="filter-grid">
+                    <div><label>DSS</label><output id="dss-report-name"></output></div>
+                    <div><label for="dss-report-dso">DSO</label><select id="dss-report-dso"></select></div>
+                    <div id="dss-report-type-field"><label for="dss-report-type">Uddokta Type</label><select id="dss-report-type"></select></div>
+                    <div id="dss-report-date-field" hidden><label for="dss-report-date">MTD through</label><input type="date" id="dss-report-date"></div>
+                </div></div>
+                <p id="dss-report-status" role="status"></p>
+                <div class="morning-summary" id="dss-report-cards"></div>
+                <div class="table-responsive"><table class="reports-table">
+                    <thead id="dss-report-head"></thead><tbody id="dss-report-body"></tbody>
+                </table></div>
+            </div>
             <div id="view-morning-report" class="page">
                 <div class="section-head"><div><h2>Morning Report</h2><small style="color:#64748b">DSO-wise Morning Report</small></div></div>
                 <section class="report-upload-meta hidden" data-report-upload-meta="morning" aria-label="Report upload date and elapsed time">
@@ -3127,6 +3143,7 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
 
 function clearPrivateSessionData(){
  window.clearMtdDegrowthReport?.();
+ window.clearDssReportSummary?.();
  privateDataStorage.clear();purgePersistentPrivateData();userPasswords={};
  uddoktaDB=[];authoritativeUddoktaDB=[];reportsData=[];kycRecords=[];
  kycSnapshotLoaded=false;kycSnapshotBusy=false;kycSnapshotError='';kycSnapshotJob=null;
@@ -4842,8 +4859,10 @@ function deferVisiblePageWork(tab,task){
  if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>requestAnimationFrame(run));else setTimeout(run,0);
 }
         function switchTab(tab) {
+            const dssReport = getRoleInfo().role==='DSS' ? {'morning-report':'morning','afternoon-report':'afternoon','mtd-degrowth':'degrowth'}[tab] : '';
+            if(dssReport)tab='dss-report-summary';
             if (tab === 'mtd-degrowth' && !['Admin','DM','DSS','DSO'].includes(getRoleInfo().role)) return;
-            if(getRoleInfo().role==='DSS'&&['uddokta','morning-report','afternoon-report'].includes(tab)){showAlert('এই রিপোর্ট দেখার অনুমতি নেই। KYC দেখতে পারবেন।','error');tab='kyc-status';}
+            if(getRoleInfo().role==='DSS'&&tab==='uddokta'){showAlert('এই রিপোর্ট দেখার অনুমতি নেই। KYC দেখতে পারবেন।','error');tab='kyc-status';}
             if (tab === 'settings') tab = 'change-pass';
             closeVisitMenu();
             if(typeof closeReportsMenu==='function')closeReportsMenu();
@@ -4873,7 +4892,7 @@ function deferVisiblePageWork(tab,task){
             if (tab === 'assignment-upload' && getRoleInfo().role !== 'Admin') return;
             if (tab === 'login-info') { try { startAdminLoginMonitoring(); loadAdminLoginInfo(); loadAdminLatestLoginAlert(); } catch (_) {} }
             // Single-page navigation: ONLY the clicked page is visible.
-            const pages = ['dashboard','visit-feedback','form','daily','notices','admin','uploads','login-info','change-pass','morning-upload','morning-report','afternoon-upload','afternoon-report','assignment-upload','monthly-performance','mtd-degrowth','kyc-collection','kyc-status'];
+            const pages = ['dashboard','visit-feedback','form','daily','notices','admin','uploads','login-info','change-pass','morning-upload','morning-report','afternoon-upload','afternoon-report','assignment-upload','monthly-performance','mtd-degrowth','dss-report-summary','kyc-collection','kyc-status'];
             pages.forEach(name => {
                 const el = document.getElementById('view-' + name);
                 if (!el) return;
@@ -4894,7 +4913,7 @@ function deferVisiblePageWork(tab,task){
                 page.setAttribute('aria-hidden', 'false');syncReportUploadClock();
             }
 
-            const navId = ['morning-upload','afternoon-upload','assignment-upload'].includes(tab) ? 'nav-uploads' : tab === 'change-pass' ? 'nav-settings' : ((tab === 'daily' || tab === 'form' || tab === 'visit-feedback') ? 'nav-visit' : ((tab === 'morning-upload' || tab === 'morning-report' || tab === 'afternoon-upload' || tab === 'afternoon-report' || tab === 'assignment-upload' || tab === 'monthly-performance' || tab === 'mtd-degrowth') ? 'nav-reports' : ((tab === 'kyc-collection' || tab === 'kyc-status') ? 'nav-kyc' : 'nav-' + tab)));
+            const navId = ['morning-upload','afternoon-upload','assignment-upload'].includes(tab) ? 'nav-uploads' : tab === 'change-pass' ? 'nav-settings' : ((tab === 'daily' || tab === 'form' || tab === 'visit-feedback') ? 'nav-visit' : ((tab === 'morning-upload' || tab === 'morning-report' || tab === 'afternoon-upload' || tab === 'afternoon-report' || tab === 'assignment-upload' || tab === 'monthly-performance' || tab === 'mtd-degrowth' || tab === 'dss-report-summary') ? 'nav-reports' : ((tab === 'kyc-collection' || tab === 'kyc-status') ? 'nav-kyc' : 'nav-' + tab)));
             const nav = document.getElementById(navId);
             if (nav) nav.classList.add('active');
 
@@ -4902,6 +4921,7 @@ function deferVisiblePageWork(tab,task){
             // before camera/dashboard work so an unrelated UI error cannot leave
             // the report stuck on the static "No report generated" placeholder.
             if (tab === 'monthly-performance') deferVisiblePageWork(tab,()=>window.openPerformanceReport());
+            if (tab === 'dss-report-summary' && dssReport) deferVisiblePageWork(tab,()=>window.openDssReportSummary(dssReport));
             if (tab === 'mtd-degrowth') deferVisiblePageWork(tab,()=>window.openMtdDegrowthReport());
             if (tab === 'morning-report') deferVisiblePageWork(tab,() => { try { loadMorningReport(); } catch (e) { console.error('Morning report load error:', e); } });
             if (tab === 'afternoon-report') deferVisiblePageWork(tab,() => { try { loadAfternoonReport(); } catch (e) { console.error('Afternoon report load error:', e); } });
