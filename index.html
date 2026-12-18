@@ -2313,13 +2313,41 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
             try { localStorage.removeItem('dm_app_passwords'); } catch (_) {}
         }
 
+        // Opt-in local-only performance diagnostic. No credentials, IDs, network or storage.
+        let dmsLoginTiming=null;
+        function beginDmsLoginTiming(method){
+            document.getElementById('dms-login-speed')?.remove();
+            if(location.hash!=='#login-speed')return null;
+            return {method,start:performance.now(),phases:[]};
+        }
+        function addDmsLoginTiming(timing,label,start){
+            if(timing)timing.phases.push([label,Math.max(0,performance.now()-start)]);
+        }
+        function finishDmsLoginTiming(timing){
+            if(!timing)return;
+            const generation=appSessionGeneration;
+            requestAnimationFrame(()=>requestAnimationFrame(()=>{
+                if(!currentUser||generation!==appSessionGeneration)return;
+                const total=performance.now()-timing.start;
+                if(Number.isFinite(timing.uiStarted))addDmsLoginTiming(timing,'UI first frame',timing.uiStarted);
+                const panel=document.createElement('aside');panel.id='dms-login-speed';panel.setAttribute('role','status');
+                panel.style.cssText='position:fixed;bottom:12px;right:12px;z-index:20001;max-width:calc(100vw - 24px);padding:12px;border-radius:10px;background:#fff;color:#142338;box-shadow:0 2px 16px #0003;font:13px/1.6 system-ui';
+                const heading=document.createElement('strong');heading.textContent=timing.method+' Login: '+(total/1000).toFixed(2)+' s';panel.appendChild(heading);
+                for(const [label,ms] of timing.phases){const line=document.createElement('div');line.textContent=label+': '+(ms/1000).toFixed(2)+' s';panel.appendChild(line);}
+                const note=document.createElement('div');note.textContent='Local measurement • includes device wait';panel.appendChild(note);
+                const close=document.createElement('button');close.type='button';close.textContent='Close';close.addEventListener('click',()=>panel.remove());panel.appendChild(close);
+                document.getElementById('dms-login-speed')?.remove();document.body.appendChild(panel);
+            }));
+        }
         const DMS_AUTH_SERVER='https://dms-attendance-login.zahangir-ithome.workers.dev';
         async function authServerRequest(path,input){
+            const loginPhase={'/login':'Password server','/passkey/login/start':'Fingerprint challenge','/passkey/login/finish':'Fingerprint server'}[path];
+            const timing=loginPhase?dmsLoginTiming:null,started=timing?performance.now():0;
             const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
             try{const response=await fetch(DMS_AUTH_SERVER+path,{method:'POST',cache:'no-store',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),signal:controller.signal});
                 let data;try{data=await response.json();}catch(_){throw Error('Login server response invalid');}
                 if(!response.ok){const error=Error(data.error||'Login server unavailable');error.status=response.status;throw error;}return data;
-            }finally{clearTimeout(timer);}
+            }finally{clearTimeout(timer);addDmsLoginTiming(timing,loginPhase,started);}
         }
         async function signInDmsServer(user,password,options){
             return establishDmsFirebaseSession(user,authServerRequest('/login',{
@@ -2350,10 +2378,12 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
         async function establishDmsFirebaseSession(user,verification,{waitForDatabase=true,preparation}={}){
             const [result]=await Promise.all([verification,preparation ?? prepareDmsFirebaseSession()]);
             if(result.userId!==user||typeof result.token!=='string'||!result.token)throw Error('Login identity verification failed');
+            const timing=typeof dmsLoginTiming==='undefined'?null:dmsLoginTiming,started=timing?performance.now():0;
             const [verified, services] = await Promise.allSettled([
                 firebase.auth().signInWithCustomToken(result.token),
                 waitForDatabase ? ensureFirebaseSdk() : undefined
             ]);
+            if(timing)addDmsLoginTiming(timing,'Firebase session',started);
             if (verified.status === 'rejected') throw verified.reason;
             if (services.status === 'rejected') {
                 await firebase.auth().signOut();
@@ -2880,6 +2910,7 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
             const user=normalizeLoginUserId(document.getElementById('login-user')?.value||'');
             if(!user){showLoginAlert('আগে User ID দিন।','error');return;}
             loginInProgress=true;
+            dmsLoginTiming=beginDmsLoginTiming('Fingerprint');
             const passwordButton=document.getElementById('login-button');
             button.disabled=true;
             if(passwordButton)passwordButton.disabled=true;
@@ -2891,17 +2922,21 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
                     import('./assets/dms-passkey-browser.mjs?build={{ site.github.build_revision }}'),
                     authServerRequest('/passkey/login/start',{userId:user})
                 ]);
+                const biometricStarted=dmsLoginTiming?performance.now():0;
                 const biometricResponse=startAuthentication({optionsJSON:options});
                 const response=await biometricResponse;
+                addDmsLoginTiming(dmsLoginTiming,'Fingerprint device',biometricStarted);
                 const result=await establishDmsFirebaseSession(user,authServerRequest('/passkey/login/finish',{
                     userId:user,response,deviceId:getDeviceId(),deviceLabel:getDeviceLabel(),
                     userAgent:String(navigator.userAgent||'').slice(0,220)
                 }),{waitForDatabase:false,preparation});
+                if(dmsLoginTiming)dmsLoginTiming.uiStarted=performance.now();
                 enterDmsSession(user,result.forceChange===true,result.loginAudit||null,undefined,{deferStartup:true});
+                finishDmsLoginTiming(dmsLoginTiming);
             }catch(error){
                 showLoginAlert(error.name==='NotAllowedError'?'Passkey সাইন-ইন বাতিল হয়েছে।':error.message,'error');
             }finally{
-                loginInProgress=false;
+                dmsLoginTiming=null;loginInProgress=false;
                 if(passwordButton)passwordButton.disabled=false;
                 button.disabled=false;
             }
@@ -2952,19 +2987,23 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
             if(!user||!pass){showLoginAlert('User ID এবং Password দিন।','error');return false;}
             if(!fixedUserIds.includes(user)&&!/^013325178(?:0[1-9]|[1-3]\d|4[0-6])$/.test(user)){showLoginAlert('অনুমোদিত User ID দিন।','error');return false;}
             loginInProgress = true;
+            dmsLoginTiming=beginDmsLoginTiming('Password');
             if(loginButton){loginButton.disabled=true;if(loginLabel)loginLabel.textContent='Checking...';}
 
             try{
             let cloudAuth;
-            animateAuthDoor(loginButton);
+            // Begin the network request immediately; decorative layout never blocks it.
+            requestAnimationFrame(()=>{if(loginInProgress&&!currentUser)animateAuthDoor(loginButton);});
             try{cloudAuth=await signInDmsServer(user,pass,{waitForDatabase:false});}catch(e){showLoginAlert(e.name==='AbortError'?'Login server সময়মতো উত্তর দেয়নি। আবার চেষ্টা করুন।':e.message,'error');return false;}
             userPasswords[user]=pass;savePasswords();
 
 
+            if(dmsLoginTiming)dmsLoginTiming.uiStarted=performance.now();
             enterDmsSession(user,cloudAuth?.forceChange===true||isWeakDmsPassword(pass),cloudAuth?.loginAudit||null,undefined,{deferStartup:true});
+            finishDmsLoginTiming(dmsLoginTiming);
             return false;
             }catch(error){showLoginAlert('Login সম্পন্ন হয়নি। আবার চেষ্টা করুন।','error');console.warn('Login failed:',error);return false;}
-            finally{loginInProgress=false;if(loginButton){loginButton.disabled=false;if(loginLabel)loginLabel.textContent='Login';}}
+            finally{dmsLoginTiming=null;loginInProgress=false;if(loginButton){loginButton.disabled=false;if(loginLabel)loginLabel.textContent='Login';}}
         }
 
         function enterDmsSession(user,forceChange,audit,deadline,{deferStartup=false}={}){
@@ -3148,6 +3187,7 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
         }
 
 function clearPrivateSessionData(){
+ document.getElementById('dms-login-speed')?.remove();dmsLoginTiming=null;
  window.clearMtdDegrowthReport?.();
  window.clearDssReportSummary?.();
  privateDataStorage.clear();purgePersistentPrivateData();userPasswords={};
