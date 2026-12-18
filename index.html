@@ -30,7 +30,7 @@ layout: null
     <title>DMS</title>
     <script src="assets/theme.js?v=219&amp;build={{ site.github.build_revision }}"></script>
     <link rel="stylesheet" href="assets/glass.css?v=242&amp;build={{ site.github.build_revision }}">
-    <script defer src="assets/secure-data.js?v=166&amp;build={{ site.github.build_revision }}"></script>
+    <script defer src="assets/secure-data.js?v=167&amp;build={{ site.github.build_revision }}"></script>
     
     <link rel="preconnect" href="https://www.gstatic.com">
     <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
@@ -1947,7 +1947,7 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
             window.DmsTargets?.close();
             for(const subscription of activeFirebaseSubscriptions){try{subscription.query.off(subscription.event,subscription.callback);}catch(_){}}
             activeFirebaseSubscriptions.clear();firebaseListenersStarted=false;firebaseConnectionMonitorStarted=false;
-            morningReportRealtimeRef=null;afternoonReportRealtimeRef=null;kycRealtimeRef=null;
+            morningReportRealtimeRef=null;afternoonReportRealtimeRef=null;kycRealtimeRef=null;liveUpdateSignalRef=null;liveUpdateSignalReady=false;
             try{dmsSignOutPromise=firebase.auth().signOut().catch(()=>{});}catch(_){}
         }
         function attachFirebaseConnectionMonitor() {
@@ -2739,19 +2739,12 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
             try {
                 const signal = await firebaseRestReadFresh('dms_live_update_signal');
                 if (!active()) return;
-                const signature = signal ? [signal.type,signal.revision,signal.uploadId,signal.reportId,signal.recordId].map(v=>String(v||'')).join('|') : '';
-                if (signature && lastServerUpdateSignature && signature !== lastServerUpdateSignature) {
-                    try { scopedReportLoads.clear(); } catch (_) {}
-                    await refreshVisiblePageDataFast();
-                    if (!active()) return;
-                    showLiveUpdateToast('নতুন data স্বয়ংক্রিয়ভাবে update হয়েছে ✓');
-                }
-                if (signature) lastServerUpdateSignature = signature;
+                handleDmsUpdateSignal(signal);
             } catch (e) { console.warn('Background update check skipped:', e); }
             finally {
                 if (active()) {
                     serverUpdatePollJob = null;
-                    if (!document.hidden && currentUser && document.body?.classList.contains('app-logged-in')) serverUpdatePollTimer = setTimeout(pollServerUpdateSignal, 3000);
+                    if (!document.hidden && currentUser && document.body?.classList.contains('app-logged-in')) serverUpdatePollTimer = setTimeout(pollServerUpdateSignal, 15000);
                 }
             }
         }
@@ -3149,7 +3142,7 @@ function clearPrivateSessionData(){
  kycSnapshotLoaded=false;kycSnapshotBusy=false;kycSnapshotError='';kycSnapshotJob=null;
  dssDsoAssignmentIndex.clear();commonDssDsoAssignmentsLoaded=false;remoteMasterAuthorityMeta=null;
  fullMorningReport=null;fullAfternoonReport=null;currentMorningReport={headers:[],rows:[]};currentAfternoonReport={headers:[],rows:[]};
- pendingReportCache.clear();writtenReportCache.clear();resolvedChunkReports.clear();
+ pendingReportCache.clear();writtenReportCache.clear();resolvedChunkReports.clear();legacyVisitSnapshot=null;
  window.visitNotices={};window.userUpdateNotices={};
  for(const id of ['morning-report-body','afternoon-report-body','kyc-status-body','reports-table-body','visit-details-content','kyc-summary']){const el=document.getElementById(id);if(el)el.replaceChildren();}
  document.querySelectorAll('#main-app input:not([type=hidden]),#main-app textarea').forEach(el=>{if(el.type==='checkbox'||el.type==='radio')el.checked=false;else el.value='';});
@@ -3692,7 +3685,7 @@ function clearPrivateSessionData(){
 
             // Paint cache/index first, then reconcile the logged-in user's own report data.
             if (isNewLoginSession || (db && !lastLiveRefreshAt)) setTimeout(() => {
-                try { ensureReportModeData(visitReportMode); } catch(e) {}
+                try { if(document.getElementById('view-daily')?.classList.contains('active'))ensureReportModeData(visitReportMode).catch(()=>{}); } catch(e) {}
                 try { refreshAllLiveData(true); } catch(e) {}
             }, 0);
         }
@@ -4630,6 +4623,7 @@ function clearPrivateSessionData(){
                 const data = snapshot.val() || {};
                 if (Object.keys(data).length) {
                     applyLightReportSnapshot(data);
+                    if(document.getElementById('view-daily')?.classList.contains('active'))ensureReportModeData(visitReportMode).catch(()=>{});
                     return;
                 }
                 // Compatibility fallback for older databases. Limit the first payload so
@@ -4700,7 +4694,7 @@ function clearPrivateSessionData(){
             if(myBtn) myBtn.classList.toggle('hidden',role==='Admin');
         }
 
-        const scopedReportLoads = new Map();
+        let legacyVisitSnapshot=null;
         function mergeReportObjectsIntoData(data){
             const map = new Map();
             (reportsData || []).forEach(r => {
@@ -4713,7 +4707,7 @@ function clearPrivateSessionData(){
                 r.id = r.id || r.reportId;
                 if (r.photo) { r.hasPhoto = true; delete r.photo; }
                 const k = String(r.reportId || r.id || key);
-                map.set(k, Object.assign({}, map.get(k) || {}, r));
+                map.set(k, Object.assign({}, r, map.get(k) || {}));
             });
             reportsData = Array.from(map.values()).sort((a,b)=>Number(b.visitTimestamp||b.timestamp||0)-Number(a.visitTimestamp||a.timestamp||0));
             try { privateDataStorage.setItem(REPORTS_CACHE_KEY, JSON.stringify(reportsData.slice(0,3000))); } catch(e) {}
@@ -4721,12 +4715,24 @@ function clearPrivateSessionData(){
             if(document.getElementById('view-daily')?.classList.contains('active')) scheduleRenderReports();
         }
 
-        async function fetchLegacyByChild(child, value){
-            if(!db || value===undefined || value===null || value==='') return {};
-            try {
-                const snap = await db.ref('visit_reports').orderByChild(child).equalTo(value).once('value');
-                return snap.val() || {};
-            } catch(e) { console.warn('Legacy scoped query failed:', child, value, e); return {}; }
+        // Scoped Firebase queries are filtered locally by secure-data.js, so every
+        // legacy query used to fetch the same authorized server snapshot again.
+        // One read per session/version window preserves the exact filters.
+        function readLegacyVisitSnapshot(){
+            const user=currentUser,generation=appSessionGeneration,now=Date.now();
+            if(legacyVisitSnapshot?.user===user&&legacyVisitSnapshot.generation===generation&&
+               (legacyVisitSnapshot.pending||now-legacyVisitSnapshot.completedAt<300000))return legacyVisitSnapshot.promise;
+            const job={user,generation,pending:true,completedAt:0,promise:null};
+            job.promise=securePrivateRead('visit_reports').then(data=>{
+                if(currentUser!==user||appSessionGeneration!==generation)throw Error('Login session changed');
+                // Keep only lightweight fields in memory; photo bytes are loaded separately on demand.
+                const rows={};
+                for(const [key,value] of Object.entries(data||{})){
+                    const row={...value};if(row.photo){row.hasPhoto=true;delete row.photo;}rows[key]=row;
+                }
+                job.pending=false;job.completedAt=Date.now();return rows;
+            }).catch(error=>{if(legacyVisitSnapshot===job)legacyVisitSnapshot=null;throw error;});
+            legacyVisitSnapshot=job;return job.promise;
         }
 
         async function ensureReportModeData(mode){
@@ -4763,26 +4769,24 @@ function clearPrivateSessionData(){
                     }));
                 });
             } else return;
-            const signature=mode+'|'+role.role+'|'+String(currentUser)+'|'+jobs.map(x=>x.join(':')).join(',');
-            if(scopedReportLoads.has(signature)) return scopedReportLoads.get(signature);
-            const task=(async()=>{
-                // Small batches prevent dozens of simultaneous Firebase requests on mobile.
-                for(let i=0;i<jobs.length;i+=6){
-                    const batch=jobs.slice(i,i+6);
-                    const parts=await Promise.all(batch.map(j=>fetchLegacyByChild(j[0],j[1])));
-                    const merged={}; parts.forEach(obj=>Object.assign(merged,obj||{}));
-                    if(Object.keys(merged).length) mergeReportObjectsIntoData(merged);
-                }
-                // Old DSO records may store the short login ID in user. Query these only
-                // for the exact DSO user so historical rows are not lost.
-                if((mode==='dso'||mode==='dso-wise') && role.role==='DSO'){
-                    const w=normalizeScopeWallet(role.dsoWallet||currentUser);
-                    const short=w && w.startsWith('13325178') ? String(800+Number(w.slice(-2))) : '';
-                    if(short){ const old=await fetchLegacyByChild('user',short); if(Object.keys(old).length) mergeReportObjectsIntoData(old); }
-                }
-            })();
-            scopedReportLoads.set(signature,task);
-            try { await task; } finally { /* keep completed promise to avoid repeated downloads */ }
+            // Preserve the original strict equalTo comparisons for each legacy field,
+            // but evaluate their union once against the already authorized snapshot.
+            if((mode==='dso'||mode==='dso-wise') && role.role==='DSO'){
+                const w=normalizeScopeWallet(role.dsoWallet||currentUser);
+                const short=w && w.startsWith('13325178') ? String(800+Number(w.slice(-2))) : '';
+                if(short)jobs.push(['user',short]);
+            }
+            if(!jobs.length)return;
+            const user=currentUser,generation=appSessionGeneration;
+            const allowed=new Map();
+            for(const [field,value] of jobs){if(!allowed.has(field))allowed.set(field,new Set());allowed.get(field).add(value);}
+            const data=await readLegacyVisitSnapshot();
+            if(currentUser!==user||appSessionGeneration!==generation)return;
+            const merged={};
+            for(const [key,row] of Object.entries(data)){
+                if([...allowed].some(([field,values])=>values.has(row?.[field]??null)))merged[key]=row;
+            }
+            if(Object.keys(merged).length)mergeReportObjectsIntoData(merged);
         }
 
         function getMyVisitRows(){
@@ -4942,6 +4946,8 @@ function deferVisiblePageWork(tab,task){
                 }
             }
             if (tab === 'daily') {
+                db?.refreshScopedReads?.('visit');
+                ensureReportModeData(visitReportMode).catch(()=>{});
                 populateDsoFilter();
                 scheduleRenderReports();
             }
@@ -6144,6 +6150,7 @@ async function loadMorningReport(){
     }
     startMorningReportRealtime();
     startAfternoonReportRealtime();
+    db?.refreshScopedReads?.('morning');
 }
 function parseMorningNumber(value){
     const cleaned=String(value??'').replace(/,/g,'').replace(/[^0-9.\-]/g,''); const n=Number(cleaned); return Number.isFinite(n)?n:0;
@@ -6552,6 +6559,7 @@ async function loadAfternoonReport(){
     // Start both listeners: Afternoon rows update live and Morning changes update their AGENT TYPE live.
     startMorningReportRealtime();
     startAfternoonReportRealtime();
+    db?.refreshScopedReads?.('morning');db?.refreshScopedReads?.('afternoon');
 }
 function populateAfternoonFilters(){
     const role=getRoleInfo(),dssSelect=document.getElementById('afternoon-report-dss'),card=document.getElementById('afternoon-filter-card');
@@ -7049,20 +7057,21 @@ let liveRefreshPromise = null;
 let lastLiveRefreshAt = 0;
 let liveUpdateSignalRef = null;
 let liveUpdateSignalReady = false;
+// Native listener and REST fallback share the same signal signature. Only the
+// changed data family is invalidated, never all private snapshots for each visit.
+function handleDmsUpdateSignal(signal){
+    if(!signal||!currentUser||!document.body?.classList.contains('app-logged-in'))return;
+    const signature=[signal.type,signal.revision,signal.uploadId,signal.reportId,signal.recordId].map(v=>String(v||'')).join('|');
+    if(!lastServerUpdateSignature){lastServerUpdateSignature=signature;return;}
+    if(signature===lastServerUpdateSignature)return;
+    lastServerUpdateSignature=signature;
+    if(signal.type==='monthly-performance')return;
+    db?.refreshScopedReads?.(signal.type);
+}
 function startLiveUpdateSignal(){
     if(!db||liveUpdateSignalRef)return;
     liveUpdateSignalRef=db.ref('dms_live_update_signal');
-    liveUpdateSignalRef.on('value',snap=>{
-        const signal=snap.val();
-        if(!liveUpdateSignalReady){liveUpdateSignalReady=true;return;}
-        if(!signal||signal.type==='monthly-performance'||!document.body?.classList.contains('app-logged-in'))return;
-        db.refreshScopedReads?.();
-        try { scopedReportLoads.clear(); } catch (_) {}
-        setTimeout(()=>{
-            refreshVisiblePageDataFast().then(()=>showLiveUpdateToast('নতুন data স্বয়ংক্রিয়ভাবে update হয়েছে ✓')).catch(err=>console.warn('Visible realtime refresh failed:',err));
-            
-        },50);
-    },err=>console.warn('Live update signal error:',err));
+    liveUpdateSignalRef.on('value',snap=>{liveUpdateSignalReady=true;handleDmsUpdateSignal(snap.val());},err=>console.warn('Live update signal error:',err));
 }
 async function refreshAllLiveData(force=false){
     if(!db||!currentUser||!document.body?.classList.contains('app-logged-in'))return false;
