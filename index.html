@@ -2344,9 +2344,21 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
             const loginPhase={'/login':'Password server','/passkey/login/start':'Fingerprint challenge','/passkey/login/finish':'Fingerprint server'}[path];
             const timing=loginPhase?dmsLoginTiming:null,started=timing?performance.now():0;
             const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
-            try{const response=await fetch(DMS_AUTH_SERVER+path,{method:'POST',cache:'no-store',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),signal:controller.signal});
+            // Use the safelisted media type only for the official DMS origin and
+            // three login endpoints. The server still parses bounded JSON, checks
+            // browser context and verifies all credentials. No cookies are sent.
+            const fastLogin=location.origin==='https://zahangir141991-pn.github.io'&&['/login','/passkey/login/start','/passkey/login/finish'].includes(path);
+            const send=async contentType=>{
+                const response=await fetch(DMS_AUTH_SERVER+path,{method:'POST',mode:'cors',cache:'no-store',credentials:'omit',headers:{'Content-Type':contentType},body:JSON.stringify(input),signal:controller.signal});
                 let data;try{data=await response.json();}catch(_){throw Error('Login server response invalid');}
-                if(!response.ok){const error=Error(data.error||'Login server unavailable');error.status=response.status;throw error;}return data;
+                return {response,data};
+            };
+            try{
+                let {response,data}=await send(fastLogin?'text/plain;charset=UTF-8':'application/json');
+                // A legacy client or server may lack Fetch Metadata support. Only
+                // the exact pre-auth format rejection can trigger the JSON fallback.
+                if(fastLogin&&response.status===415&&data?.error==='JSON required')({response,data}=await send('application/json'));
+                if(!response.ok){const error=Error(data?.error||'Login server unavailable');error.status=response.status;throw error;}return data;
             }finally{clearTimeout(timer);addDmsLoginTiming(timing,loginPhase,started);}
         }
         async function signInDmsServer(user,password,options){
