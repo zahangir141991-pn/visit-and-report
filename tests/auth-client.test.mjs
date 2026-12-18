@@ -31,3 +31,30 @@ test('every REST transport obtains an auth URL and credential records are never 
  for(const [a,b] of [['async function fetchFirebaseRestFresh(', 'async function firebaseValueOnce('],['async function visitRestRequest(', 'const visitAttemptsInMemory'],['async function firebaseRestWrite(', 'const resolvedChunkReports']])assert.match(between(a,b),/await authenticatedDatabaseUrl/);
  assert.ok(!source.includes('readCloudAuth('));assert.match(source,/authServerRequest\('\/password'/);assert.match(source,/stopPrivateFirebaseSubscriptions\(\);clearPrivateSessionData/);
 });
+test('login preparation coalesces focus and login, retries after failure, and invalidates on logout',async()=>{
+ let loads=0,sets=0,fail=false,release;
+ const auth={setPersistence:async()=>{sets++;if(fail)throw Error('storage unavailable')}};
+ const c=vm.createContext({firebase:{auth:Object.assign(()=>auth,{Auth:{Persistence:{SESSION:'SESSION'}}})},dmsSignOutPromise:Promise.resolve(),ensureFirebaseSdk:async()=>{loads++;}});
+ vm.runInContext(between('let dmsAuthPreparation=null;', 'async function establishDmsFirebaseSession('),c);
+ const warm=c.prepareDmsFirebaseSession();
+ assert.equal(c.prepareDmsFirebaseSession(),warm);
+ await warm;assert.equal(loads,1);assert.equal(sets,1);
+ await c.prepareDmsFirebaseSession();assert.equal(sets,1);
+ c.dmsSignOutPromise=new Promise(r=>{release=r});const pending=c.prepareDmsFirebaseSession();
+ await Promise.resolve();assert.equal(sets,1);release();await pending;assert.equal(sets,2);
+ c.dmsSignOutPromise=Promise.resolve();fail=true;await assert.rejects(c.prepareDmsFirebaseSession(),/storage unavailable/);
+ fail=false;await c.prepareDmsFirebaseSession();assert.equal(sets,4);
+});
+test('a logout during auth prewarm cannot prepare the old session',async()=>{
+ let release,sets=0;const c=vm.createContext({firebase:{auth:Object.assign(()=>({setPersistence:async()=>{sets++}}),{Auth:{Persistence:{SESSION:'SESSION'}}})},dmsSignOutPromise:new Promise(r=>{release=r}),ensureFirebaseSdk:async()=>{}});
+ vm.runInContext(between('let dmsAuthPreparation=null;', 'async function establishDmsFirebaseSession('),c);
+ const old=c.prepareDmsFirebaseSession();c.dmsSignOutPromise=Promise.resolve();release();
+ await assert.rejects(old,/Login session changed/);assert.equal(sets,0);await c.prepareDmsFirebaseSession();assert.equal(sets,1);
+});
+test('session restore keeps fresh claims and expiry checks without waiting for database SDK',async()=>{
+ const calls=[],saved={user:'admin',deadline:Date.now()+10000,forceChange:false};
+ const account={uid:'dms_admin',getIdTokenResult:async fresh=>{calls.push(['claims',fresh]);return {claims:{dmsAuthenticated:true,dmsUserId:'admin',dmsPasswordChangeRequired:false}}}};
+ const c=vm.createContext({sessionStorage:{getItem:()=>JSON.stringify(saved)},DMS_TAB_SESSION_KEY:'tab',loginInProgress:false,currentUser:null,document:{getElementById:()=>null,documentElement:{dataset:{dmsRestoring:'true'}}},firebase:{auth:()=>({onAuthStateChanged(cb){queueMicrotask(()=>cb(account));return ()=>{};}})},ensureFirebaseSdk:async opt=>{calls.push(['sdk',opt?.authOnly]);},isDmsTabSessionActive:()=>true,enterDmsSession:(...args)=>calls.push(['enter',...args]),queueMicrotask,Date});
+ vm.runInContext(between('async function resumeDmsSession(){','function clearVisitFormForNewVisit()'),c);
+ await c.resumeDmsSession();assert.deepEqual(calls.slice(0,2),[['sdk',true],['claims',true]]);assert.equal(calls[2][0],'enter');assert.equal(calls[2][5].deferStartup,true);assert.equal(calls.length,3);
+});

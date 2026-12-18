@@ -35,7 +35,7 @@ layout: null
     <link rel="preconnect" href="https://www.gstatic.com">
     <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
     <link rel="preconnect" href="https://dms-attendance-login.zahangir-ithome.workers.dev" crossorigin>
-    <link rel="modulepreload" href="assets/dms-passkey-browser.mjs">
+    <link rel="modulepreload" href="assets/dms-passkey-browser.mjs?build={{ site.github.build_revision }}">
     <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js">
     <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js">
 
@@ -2326,10 +2326,25 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
                 userAgent:String(navigator.userAgent||'').slice(0,220)
             }),options);
         }
-        async function prepareDmsFirebaseSession(){
-            await ensureFirebaseSdk({authOnly:true});
-            await dmsSignOutPromise;
-            await firebase.auth().setPersistence(firebase.auth.Auth.Persistence.SESSION);
+        let dmsAuthPreparation=null;
+        function prepareDmsFirebaseSession(){
+            // Warm the SDK and tab-only persistence before a credential is submitted.
+            // A new logout always invalidates the warm preparation; failures can retry.
+            const signOut=dmsSignOutPromise;
+            if(dmsAuthPreparation?.signOut===signOut)return dmsAuthPreparation.promise;
+            const job={signOut,promise:null};
+            job.promise=(async()=>{
+                await ensureFirebaseSdk({authOnly:true});
+                await signOut;
+                if(dmsSignOutPromise!==signOut)throw Error('Login session changed');
+                await firebase.auth().setPersistence(firebase.auth.Auth.Persistence.SESSION);
+                if(dmsSignOutPromise!==signOut)throw Error('Login session changed');
+            })().catch(error=>{
+                if(dmsAuthPreparation===job)dmsAuthPreparation=null;
+                throw error;
+            });
+            dmsAuthPreparation=job;
+            return job.promise;
         }
         async function establishDmsFirebaseSession(user,verification,{waitForDatabase=true,preparation}={}){
             const [result]=await Promise.all([verification,preparation ?? prepareDmsFirebaseSession()]);
@@ -2880,14 +2895,14 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
             button.disabled=true;
             if(passwordButton)passwordButton.disabled=true;
             try{
+                const preparation=prepareDmsFirebaseSession();
+                // Start SDK/persistence setup alongside the server challenge, not after it.
+                preparation.catch(() => {});
                 const [{startAuthentication},{options}]=await Promise.all([
                     import('./assets/dms-passkey-browser.mjs?build={{ site.github.build_revision }}'),
                     authServerRequest('/passkey/login/start',{userId:user})
                 ]);
                 const biometricResponse=startAuthentication({optionsJSON:options});
-                const preparation=prepareDmsFirebaseSession();
-                // The device prompt can be cancelled before Firebase preparation settles.
-                preparation.catch(() => {});
                 const response=await biometricResponse;
                 const result=await establishDmsFirebaseSession(user,authServerRequest('/passkey/login/finish',{
                     userId:user,response,deviceId:getDeviceId(),deviceLabel:getDeviceLabel(),
@@ -3087,9 +3102,9 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
                 if(!account||account.uid!=='dms_'+saved.user||!isDmsTabSessionActive(saved,Date.now()))throw Error('No active tab session');
                 const {claims}=await account.getIdTokenResult(true);
                 if(claims.dmsAuthenticated!==true||claims.dmsUserId!==saved.user)throw Error('Invalid session identity');
-                await ensureFirebaseSdk();
                 if(!isDmsTabSessionActive(saved,Date.now()))throw Error('Expired tab session');
-                enterDmsSession(saved.user,saved.forceChange===true||claims.dmsPasswordChangeRequired!==false,null,saved.deadline);
+                // Identity, claims and expiry are already verified; load database after first paint.
+                enterDmsSession(saved.user,saved.forceChange===true||claims.dmsPasswordChangeRequired!==false,null,saved.deadline,{deferStartup:true});
             }catch(error){
                 if(currentUser)logout();
                 else {
@@ -4967,7 +4982,10 @@ function deferVisiblePageWork(tab,task){
             }
             if (tab === 'notices') renderNotices();
             if (tab === 'visit-feedback') window.DmsVisitFeedback?.open();
-            if (tab === 'dashboard') window.DmsTargets?.open();
+            if (tab === 'dashboard') {
+                const generation=appSessionGeneration;
+                deferVisiblePageWork(tab,()=>{if(currentUser&&appSessionGeneration===generation&&!mustChangeDefaultPassword)window.DmsTargets?.open();});
+            }
             if (tab === 'uploads') { const month=document.getElementById('target-upload-month'); if(!month.value)month.value=getDhakaToday().slice(0,7); }
             if (tab === 'morning-upload') { const input=document.getElementById('morning-target-date'); const today=getDhakaToday(); input.max=today; if(!input.value)input.value=today; }
         }
@@ -5658,11 +5676,11 @@ let firebaseListenersStarted = false;
             bindVisitFormCompletionListeners();
 
             const warmLoginSdk = () => {
-                if (currentUser) return;
-                ensureFirebaseSdk({authOnly:true}).catch(() => {});
+                if (currentUser || loginInProgress) return;
+                prepareDmsFirebaseSession().catch(() => {});
                 if (supportsDmsPasskeys()) import('./assets/dms-passkey-browser.mjs?build={{ site.github.build_revision }}').catch(() => {});
             };
-            loginView?.addEventListener('focusin', warmLoginSdk, {once:true});
+            loginView?.addEventListener('focusin', warmLoginSdk);
             if ('requestIdleCallback' in window) requestIdleCallback(warmLoginSdk, {timeout: 1200});
             else setTimeout(warmLoginSdk, 800);
 
