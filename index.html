@@ -1948,6 +1948,7 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
             for(const subscription of activeFirebaseSubscriptions){try{subscription.query.off(subscription.event,subscription.callback);}catch(_){}}
             activeFirebaseSubscriptions.clear();firebaseListenersStarted=false;firebaseConnectionMonitorStarted=false;
             morningReportRealtimeRef=null;afternoonReportRealtimeRef=null;kycRealtimeRef=null;liveUpdateSignalRef=null;liveUpdateSignalReady=false;
+            morningRealtimeToken++;afternoonRealtimeToken++;lastLiveRefreshAt=0;liveRefreshPromise=null;
             try{dmsSignOutPromise=firebase.auth().signOut().catch(()=>{});}catch(_){}
         }
         function attachFirebaseConnectionMonitor() {
@@ -2653,13 +2654,16 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
                 Number(raw.uploadedAt || 0) === Number(current.uploadedAt || 0));
         }
 
-        async function refreshVisiblePageDataFast() {
+        async function refreshVisiblePageDataFast(forceTargets=true) {
             if(!currentUser)return false;
             const refreshUser=currentUser,refreshGeneration=appSessionGeneration;
+            const stillCurrent=()=>currentUser===refreshUser&&appSessionGeneration===refreshGeneration;
             const activeId = document.querySelector('#main-app .page.active')?.id || 'view-dashboard';
             if (activeId === 'view-morning-report' || activeId === 'view-morning-upload') {
                 const raw = await firebaseValueOnce('morning_report_current');
+                if(!stillCurrent())return false;
                 const data = await resolveChunkedReport('morning', raw);
+                if(!stillCurrent())return false;
                 if (data?.headers && data?.rows) {
                     
                     applyMorningReportData(data, 'latest server');
@@ -2669,49 +2673,53 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
             if (activeId === 'view-afternoon-report' || activeId === 'view-afternoon-upload') {
                 const loadReport = async (kind, apply) => {
                     const raw = await firebaseValueOnce(kind + '_report_current');
+                    if(!stillCurrent())return false;
                     const data = await resolveChunkedReport(kind, raw);
-                    if (currentUser === refreshUser && appSessionGeneration === refreshGeneration && data?.headers && data?.rows) {
-                        apply(data, 'latest server');
-                    }
+                    if(!stillCurrent())return false;
+                    if(data?.headers && data?.rows)apply(data, 'latest server');
+                    return true;
                 };
-                await Promise.all([
+                const results=await Promise.all([
                     loadReport('afternoon', applyAfternoonReportData),
                     loadReport('morning', applyMorningReportData)
                 ]);
-                return true;
+                return stillCurrent()&&results.every(Boolean);
             }
             if (activeId === 'view-kyc-status' || activeId === 'view-kyc-collection') {
-                return refreshKycSnapshot();
+                return (await refreshKycSnapshot())&&stillCurrent();
             }
             if (activeId === 'view-dashboard' || activeId === 'view-daily') {
                 const visits = (async () => {
                     const index=await firebaseValueOnce('visit_reports_index');
+                    if(!stillCurrent())return null;
                     return index&&Object.keys(index).length?index:firebaseValueOnce('visit_reports',ref=>ref.orderByChild('timestamp').limitToLast(500));
                 })();
-                const targets = activeId==='view-dashboard' ? window.DmsTargets?.loadCached()?.catch(err => {
-                    console.warn('Dashboard target refresh failed:', err);
+                const targets = activeId==='view-dashboard' ? (forceTargets?window.DmsTargets?.load():window.DmsTargets?.loadCached())?.catch(err => {
+                    console.warn('Dashboard target refresh failed:', err);return false;
                 }) : undefined;
                 const data = await visits;
                 if(currentUser!==refreshUser||appSessionGeneration!==refreshGeneration)return false;
                 applyLightReportSnapshot(data || {});
                 if (activeId === 'view-daily') {
                     firebaseValueOnce('dss_dso_assignments_common').then(data => {
-                        if (data) applyCommonDssDsoAssignments(data);
+                        if (stillCurrent()&&data) applyCommonDssDsoAssignments(data);
                     }).catch(() => {});
-                    Promise.resolve().then(() => ensureReportModeData(visitReportMode)).catch(() => {});
+                    Promise.resolve().then(() => stillCurrent()&&ensureReportModeData(visitReportMode)).catch(() => {});
                     renderReports();
                 } else {
                     updateDashboard(false);
-                    await targets;
+                    return (await targets)!==false&&stillCurrent();
                 }
-                return true;
+                return stillCurrent();
             }
             if (activeId === 'view-form' || activeId === 'view-admin' || activeId === 'view-assignment-upload') {
                 const meta = await firebaseValueOnce(UDDOKTA_MASTER_META_PATH);
+                if(!stillCurrent())return false;
                 const localVersion = Number(remoteMasterAuthorityMeta?.updatedAt || 0);
                 const cloudVersion = Number(meta?.updatedAt || 0);
                 if (!uddoktaDB.length || !localVersion || cloudVersion !== localVersion) {
                     const master = await firebaseValueOnce('uddokta_master');
+                    if(!stillCurrent())return false;
                     if (master) acceptFirebaseMasterIfAuthoritative(master);
                 }
                 if (meta) remoteMasterAuthorityMeta = meta;
@@ -2811,8 +2819,9 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
                 // REST reads bypass Firebase/browser/localStorage caches. The SDK
                 // reconnects in parallel so realtime listeners remain active.
                 ensureFirebaseSdk().catch(() => {});
-                await refreshVisiblePageDataFast();
-                showAlert('সব data সফলভাবে update হয়েছে।', 'success');
+                const updated=await refreshVisiblePageDataFast(true);
+                if(!updated)throw Error('Refresh incomplete');
+                showAlert('বর্তমান পেজের data সফলভাবে update হয়েছে।', 'success');
                 closeMobileNav();
             } catch (e) {
                 showAlert('Data update হয়নি। Internet connection check করুন।', 'error');
@@ -3142,7 +3151,7 @@ function clearPrivateSessionData(){
  kycSnapshotLoaded=false;kycSnapshotBusy=false;kycSnapshotError='';kycSnapshotJob=null;
  dssDsoAssignmentIndex.clear();commonDssDsoAssignmentsLoaded=false;remoteMasterAuthorityMeta=null;
  fullMorningReport=null;fullAfternoonReport=null;currentMorningReport={headers:[],rows:[]};currentAfternoonReport={headers:[],rows:[]};
- pendingReportCache.clear();writtenReportCache.clear();resolvedChunkReports.clear();legacyVisitSnapshot=null;
+ pendingReportCache.clear();writtenReportCache.clear();resolvedChunkReports.clear();legacyVisitSnapshot=null;morningPriorSnapshot=null;
  window.visitNotices={};window.userUpdateNotices={};
  for(const id of ['morning-report-body','afternoon-report-body','kyc-status-body','reports-table-body','visit-details-content','kyc-summary']){const el=document.getElementById(id);if(el)el.replaceChildren();}
  document.querySelectorAll('#main-app input:not([type=hidden]),#main-app textarea').forEach(el=>{if(el.type==='checkbox'||el.type==='radio')el.checked=false;else el.value='';});
@@ -4618,8 +4627,11 @@ function clearPrivateSessionData(){
 
             // FAST PATH: lightweight report index contains no Base64 photos.
             // This keeps dashboard/report loading fast and exact once the index exists.
-            const indexRef = db.ref('visit_reports_index');
+            const indexRef = db.ref('visit_reports_index'),user=currentUser,generation=appSessionGeneration;
+            let revision=0;
             indexRef.on('value', (snapshot) => {
+                const token=++revision,valid=()=>currentUser===user&&appSessionGeneration===generation&&token===revision;
+                if(!valid())return;
                 const data = snapshot.val() || {};
                 if (Object.keys(data).length) {
                     applyLightReportSnapshot(data);
@@ -4630,6 +4642,7 @@ function clearPrivateSessionData(){
                 // embedded photos cannot freeze the whole app. Admin/DM will build the
                 // lightweight index in the background from this batch.
                 db.ref('visit_reports').orderByChild('timestamp').limitToLast(500).once('value').then(legacySnap => {
+                    if(!valid())return;
                     const legacy = legacySnap.val() || {};
                     applyLightReportSnapshot(legacy);
                     const info = getRoleInfo();
@@ -6079,6 +6092,7 @@ async function saveMorningExcel(){
         // Never report success with a source file saved but dashboard history omitted.
         const saved=await saveReportInParallelChunks('morning',payload,{date,groups,metrics});
         if(currentUser!==uploadUser||appSessionGeneration!==uploadGeneration)return;
+        DmsTargets.invalidate?.();
         try{privateDataStorage.setItem('morning_report_current',JSON.stringify(saved));}catch(_){}applyMorningReportData(saved,'saved cloud');
         setMorningStatus('morning-upload-preview',`Upload successful. ${payload.rows.length} rows saved. Dashboard achievement updated through ${date}.`,'ok');
         completeUploadProgress('Morning Report uploaded successfully');
@@ -6123,16 +6137,17 @@ function startMorningReportRealtime(){
     const ref=db.ref('morning_report_current');
     morningReportRealtimeRef=ref;
     ref.on('value',snap=>{
-        const raw=snap.val(),token=++morningRealtimeToken;
+        const raw=snap.val(),token=++morningRealtimeToken,user=currentUser,generation=appSessionGeneration;
+        const valid=()=>user===currentUser&&generation===appSessionGeneration&&token===morningRealtimeToken;
         resolveChunkedReport('morning',raw).then(data=>{
-            if(token!==morningRealtimeToken)return;
+            if(!valid())return;
             if(data&&Array.isArray(data.headers)&&Array.isArray(data.rows)){
                 applyMorningReportData(data,'live cloud');
             }else{
                 fullMorningReport=null;currentMorningReport={headers:[],rows:[]};try{privateDataStorage.removeItem('morning_report_current');}catch(_){}populateMorningFilters();renderMorningReport();renderAfternoonReport();
                 setMorningStatus('morning-report-status','No Morning Excel file was found.','error');
             }
-        }).catch(e=>setMorningStatus('morning-report-status','Morning data load failed: '+e.message,'error'));
+        }).catch(e=>{if(valid())setMorningStatus('morning-report-status','Morning data load failed: '+e.message,'error');});
     },e=>{ref.off();if(morningReportRealtimeRef===ref)morningReportRealtimeRef=null;setMorningStatus('morning-report-status','Live Morning Report connection failed: '+e.message,'error');});
     return true;
 }
@@ -6539,16 +6554,17 @@ function startAfternoonReportRealtime(){
     if(afternoonReportRealtimeRef)return true;
     const ref=db.ref('afternoon_report_current');afternoonReportRealtimeRef=ref;
     ref.on('value',snap=>{
-        const raw=snap.val(),token=++afternoonRealtimeToken;
+        const raw=snap.val(),token=++afternoonRealtimeToken,user=currentUser,generation=appSessionGeneration;
+        const valid=()=>user===currentUser&&generation===appSessionGeneration&&token===afternoonRealtimeToken;
         resolveChunkedReport('afternoon',raw).then(data=>{
-            if(token!==afternoonRealtimeToken)return;
+            if(!valid())return;
             if(data&&Array.isArray(data.headers)&&Array.isArray(data.rows)){
                 applyAfternoonReportData(data,'live cloud');
             }else{
                 fullAfternoonReport=null;currentAfternoonReport={headers:[],rows:[]};try{privateDataStorage.removeItem('afternoon_report_current');}catch(_){}populateAfternoonFilters();renderAfternoonReport();
                 setMorningStatus('afternoon-report-status','No Afternoon/Evening Excel file was found.','error');
             }
-        }).catch(e=>setMorningStatus('afternoon-report-status','Afternoon/Evening data load failed: '+e.message,'error'));
+        }).catch(e=>{if(valid())setMorningStatus('afternoon-report-status','Afternoon/Evening data load failed: '+e.message,'error');});
     },e=>{ref.off();if(afternoonReportRealtimeRef===ref)afternoonReportRealtimeRef=null;setMorningStatus('afternoon-report-status','Live Afternoon/Evening connection failed: '+e.message,'error');});
     return true;
 }
@@ -7081,10 +7097,12 @@ function startLiveUpdateSignal(){
 async function refreshAllLiveData(force=false){
     if(!db||!currentUser||!document.body?.classList.contains('app-logged-in'))return false;
     startMorningReportRealtime();startAfternoonReportRealtime();startKycRealtime();startLiveUpdateSignal();
-    if(liveRefreshPromise)return liveRefreshPromise;
+    const generation=appSessionGeneration;
+    if(liveRefreshPromise?.generation===generation)return liveRefreshPromise.promise;
     const now=Date.now();if(!force&&now-lastLiveRefreshAt<15000)return true;lastLiveRefreshAt=now;
-    liveRefreshPromise=refreshVisiblePageDataFast().then(()=>true).catch(e=>{console.warn('Visible data refresh failed:',e);return false;}).finally(()=>{liveRefreshPromise=null;});
-    return liveRefreshPromise;
+    const job={generation,promise:null};
+    job.promise=refreshVisiblePageDataFast(false).catch(e=>{console.warn('Visible data refresh failed:',e);return false;}).finally(()=>{if(liveRefreshPromise===job)liveRefreshPromise=null;});
+    liveRefreshPromise=job;return job.promise;
 }
 
 
@@ -7390,7 +7408,7 @@ function isOlderUploadedReport(candidate,current){
 }
 </script>
 
-<script defer src="performance/executive.js?v=172&amp;build={{ site.github.build_revision }}"></script><script defer src="performance/targets.js?v=177&amp;build={{ site.github.build_revision }}"></script><script defer src="performance/analytics.js?v=188&amp;build={{ site.github.build_revision }}"></script><script defer src="performance/app.js?v=202&amp;build={{ site.github.build_revision }}"></script>
+<script defer src="performance/executive.js?v=172&amp;build={{ site.github.build_revision }}"></script><script defer src="performance/targets.js?v=178&amp;build={{ site.github.build_revision }}"></script><script defer src="performance/analytics.js?v=188&amp;build={{ site.github.build_revision }}"></script><script defer src="performance/app.js?v=202&amp;build={{ site.github.build_revision }}"></script>
 
 
 <link rel="stylesheet" href="assets/glass.css?v=242&amp;build={{ site.github.build_revision }}">

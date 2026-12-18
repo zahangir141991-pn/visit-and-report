@@ -11,7 +11,7 @@ function setup({rejectHistory=false,changeSession=false}={}){
  const c=vm.createContext({document:{getElementById:node,querySelector:()=>({id:state.active}),createElement:()=>node('option-'+Math.random()),createElementNS:()=>({setAttribute(){},append(){}})},console,window:{firebase},firebase,db:{},currentUser:'admin',appSessionGeneration:1,getRoleInfo:()=>({role:'Admin'}),dssDsoAssignmentIndex:new Map(),getDhakaToday:()=> '2026-11-15',morningColumnMap:()=>({dso:0,mtdTxn:1,mtdCashIn:2,mtdCashOut:3}),pendingMorningExcel:{headers:['DSO','MTD_TXN','MTD_CASH_IN','MTD_CASH_OUT'],rows:[['801',400,250,150],['802',600,400,200]],fileName:'fresh.xlsx',sheetName:'Morning'},uploadProgressTimer:null,clearInterval(){},setInterval(){},setTimeout:fn=>fn(),alert:message=>{throw Error(message);},beginUploadProgress(){},paintUploadProgress(){},completeUploadProgress(){state.done++;},failUploadProgress(){state.failed++;},setMorningStatus:(id,text,type)=>statuses.push({id,text,type}),privateDataStorage:{setItem:(...args)=>cache.push(args)},applyMorningReportData(){state.applied++;},applyLightReportSnapshot(){},updateDashboard(){},renderReports(){},applyCommonDssDsoAssignments(){},ensureReportModeData(){},visitReportMode:'my',firebaseValueOnce:async()=>({row:{date:'2026-11-15'}}),authServerRequest:async(path,input)=>{assert.equal(path,'/targets');state.targetReads++;const data=store.dms_target_tracking[input.month]||{};return structuredClone({...data,metric:input.metric});},authenticatedDatabaseUrl:async()=> 'https://test',fetch:async()=>{state.rawReads++;return {status:200};},firebaseRestWrite:async(path,body,method)=>{const value=resolve(JSON.parse(body));writes.push({path,value,method});if(path===''&&rejectHistory)throw Error('History permission denied');if(path===''){for(const [p,v]of Object.entries(value))put(p,v);if(changeSession){c.currentUser='01332517801';c.appSessionGeneration++;}}else put(path,value);return JSON.stringify(value);}});
  vm.runInContext(targets,c);c.window.DmsTargets=c.DmsTargets;
  node('target-month').value='2026-11';node('target-metric').value='cico';node('morning-target-date').value='2026-11-15';
- for(const [a,b]of [['        function normalizeScopeWallet(', '\n        function dssHasAssignedDso('],['async function saveReportInParallelChunks(','\nasync function firebaseRestWrite('],['async function saveMorningExcel(){','\nfunction canSeeMorningRow('],['        async function refreshVisiblePageDataFast()','\n        let loginServerSyncPromise']])vm.runInContext(block(a,b),c);
+ for(const [a,b]of [['        function normalizeScopeWallet(', '\n        function dssHasAssignedDso('],['async function saveReportInParallelChunks(','\nasync function firebaseRestWrite('],['async function saveMorningExcel(){','\nfunction canSeeMorningRow('],['        async function refreshVisiblePageDataFast(','\n        let loginServerSyncPromise']])vm.runInContext(block(a,b),c);
  return {c,node,store,state,writes,statuses,cache};
 }
 test('Admin read permission no longer suppresses achievement history; upload and Dashboard refresh update every metric',async()=>{
@@ -39,4 +39,30 @@ test('daily visit refresh does not reload Dashboard targets; Dashboard refresh d
 });
 test('target upload readiness rejects non-Admin and mismatched identity without probing the database',async()=>{
  const w=setup();w.c.currentUser='01332517801';assert.equal(await w.c.DmsTargets.privateStore(),false);w.c.currentUser='admin';w.c.firebase.auth=()=>({currentUser:{uid:'dms_01332517801'}});assert.equal(await w.c.DmsTargets.privateStore(),false);assert.equal(w.state.rawReads,0);
+});
+
+test('background target reconciliation reuses cache; manual refresh reads current data',async()=>{
+ const w=setup();await w.c.refreshVisiblePageDataFast(false);const reads=w.state.targetReads;
+ w.store.dms_target_tracking['2026-11'].history['2026-11-14']={801:400,802:600};
+ await w.c.refreshVisiblePageDataFast(false);assert.equal(w.state.targetReads,reads);assert.equal(w.node('target-actual').textContent,'300');
+ assert.equal(await w.c.refreshVisiblePageDataFast(true),true);assert.equal(w.node('target-actual').textContent,'1,000');
+});
+test('Morning data resolved after switching users is discarded, not cached in the new session',async()=>{
+ const w=setup();w.state.active='view-morning-report';let resolve;
+ w.c.resolveChunkedReport=()=>new Promise(r=>resolve=r);
+ const job=w.c.refreshVisiblePageDataFast();await new Promise(r=>setImmediate(r));
+ w.c.currentUser='01332517802';w.c.appSessionGeneration++;
+ resolve({headers:['DSO'],rows:[['801']]});
+ assert.equal(await job,false);assert.equal(w.state.applied,0);
+});
+test('manual refresh reports failure rather than success on a failed or interrupted request',async()=>{
+ const messages=[];const c=vm.createContext({document:{getElementById:()=>null},ensureFirebaseSdk:async()=>{},refreshVisiblePageDataFast:async()=>false,showAlert:(_,status)=>messages.push(status),closeMobileNav:()=>{}});
+ vm.runInContext(block('        async function refreshAppToLatest()','        let loginInProgress'),c);
+ await c.refreshAppToLatest();assert.deepEqual(messages,['error']);
+ c.refreshVisiblePageDataFast=async()=>true;
+ await c.refreshAppToLatest();assert.deepEqual(messages,['error','success']);
+});
+test('failed target request returns false to the global refresh control',async()=>{
+ const w=setup();w.c.authServerRequest=async()=>{throw Error('Target unavailable');};
+ assert.equal(await w.c.refreshVisiblePageDataFast(true),false);
 });
