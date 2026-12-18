@@ -3320,6 +3320,9 @@ function clearPrivateSessionData(){
             if (headerNameEl) headerNameEl.innerText = '';
             const loginPass = document.getElementById('login-pass');
             loginPass.value = ''; loginPass.type = 'password';
+            // Prepare the next tab-only session while the person enters credentials.
+            // prepareDmsFirebaseSession waits for the current sign-out to finish.
+            prepareDmsFirebaseSession().catch(() => {});
             // Show login instantly. Non-visible cleanup runs after the browser paints.
             const logoutGeneration=appSessionGeneration;
             const cleanup = () => {
@@ -5722,8 +5725,10 @@ let firebaseListenersStarted = false;
                 if (supportsDmsPasskeys()) import('./assets/dms-passkey-browser.mjs?build={{ site.github.build_revision }}').catch(() => {});
             };
             loginView?.addEventListener('focusin', warmLoginSdk);
-            if ('requestIdleCallback' in window) requestIdleCallback(warmLoginSdk, {timeout: 1200});
-            else setTimeout(warmLoginSdk, 800);
+            // Start authentication preparation as soon as the login screen is ready,
+            // including password-manager/autofill users who never focus an input.
+            // A saved session's restore remains exclusive (warmLoginSdk checks loginInProgress).
+            warmLoginSdk();
 
             const u = document.getElementById('login-user');
             if (u && !u.dataset.enterBound) {
