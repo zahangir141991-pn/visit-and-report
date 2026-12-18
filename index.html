@@ -30,7 +30,7 @@ layout: null
     <title>DMS</title>
     <script src="assets/theme.js?v=219&amp;build={{ site.github.build_revision }}"></script>
     <link rel="stylesheet" href="assets/glass.css?v=242&amp;build={{ site.github.build_revision }}">
-    <script defer src="assets/secure-data.js?v=167&amp;build={{ site.github.build_revision }}"></script>
+    <script defer src="assets/secure-data.js?v=168&amp;build={{ site.github.build_revision }}"></script>
     
     <link rel="preconnect" href="https://www.gstatic.com">
     <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
@@ -2789,11 +2789,11 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
                 if(!bootstrapCurrent())return;
                 if (data) applyCommonDssDsoAssignments(data);
             });
-            const kycTask = refreshKycSnapshot();
+            // KYC is loaded when its page opens; do not download the entire collection at login.
 
             const bootstrap = {generation:bootstrapGeneration,promise:null};
             bootstrap.promise = Promise.allSettled([
-                visitsTask, masterTask, assignmentTask, kycTask, morningTask, afternoonTask
+                visitsTask, masterTask, assignmentTask, morningTask, afternoonTask
             ]).then(results => {
                 if(!bootstrapCurrent())return false;
                 const successCount = results.filter(x => x.status === 'fulfilled').length;
@@ -3647,7 +3647,7 @@ function clearPrivateSessionData(){
                 try { checkForHostedAppUpdate(true); } catch (_) {}
                 if (document.body?.classList.contains('app-logged-in')) {
                     try { updateLoginHeartbeat(); } catch (_) {}
-                    try { refreshAllLiveData(); } catch (_) {}
+                    try { db?.refreshVisibleScopedReads?.(); refreshAllLiveData(); } catch (_) {}
                     try { pollServerUpdateSignal(); } catch (_) {}
                 }
             }
@@ -4915,6 +4915,7 @@ function deferVisiblePageWork(tab,task){
                 page.classList.remove('hidden');
                 page.classList.add('active');
                 page.setAttribute('aria-hidden', 'false');syncReportUploadClock();
+                db?.refreshVisibleScopedReads?.();
             }
 
             const navId = ['morning-upload','afternoon-upload','assignment-upload'].includes(tab) ? 'nav-uploads' : tab === 'change-pass' ? 'nav-settings' : ((tab === 'daily' || tab === 'form' || tab === 'visit-feedback') ? 'nav-visit' : ((tab === 'morning-upload' || tab === 'morning-report' || tab === 'afternoon-upload' || tab === 'afternoon-report' || tab === 'assignment-upload' || tab === 'monthly-performance' || tab === 'mtd-degrowth' || tab === 'dss-report-summary') ? 'nav-reports' : ((tab === 'kyc-collection' || tab === 'kyc-status') ? 'nav-kyc' : 'nav-' + tab)));
