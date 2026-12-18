@@ -22,7 +22,7 @@
   if(!page)return true;
   if(root==='new_uddokta_kyc')return /^view-kyc-/.test(page);
   if(root==='visit_reports_index'||root==='visit_reports')return /^view-(dashboard|daily|form|notices|visit-feedback)$/.test(page);
-  if(root==='morning_report_current'||root==='afternoon_report_current')return /^view-(dashboard|morning-report|morning-upload|afternoon-report|afternoon-upload|mtd-degrowth|dss-report-summary|monthly-performance)$/.test(page);
+  if(root==='morning_report_current'||root==='afternoon_report_current')return /^view-(morning-report|morning-upload|afternoon-report|afternoon-upload|mtd-degrowth|dss-report-summary|monthly-performance)$/.test(page);
   return true;
  }
  function interval(path){
