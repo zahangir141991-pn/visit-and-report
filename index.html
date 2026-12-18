@@ -1252,9 +1252,9 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
                 </div>
                 <section class="executive-board target-card" aria-labelledby="target-title">
                     <aside class="executive-filters"><div class="executive-filter-title">Refine overview <span>☷</span></div>
-                        <label>Reporting month<input type="month" id="target-month" onchange="DmsTargets.load()"></label>
-                        <label>Performance metric<select id="target-metric" onchange="DmsTargets.load()"><option value="cico">CICO (BDT)</option><option value="ci">Cash In (BDT)</option><option value="co">Cash Out (BDT)</option><option value="islamic">Islamic CICO (BDT)</option><option value="five">5 Lac Uddokta Count</option></select></label>
-                        <div id="target-admin-filters" hidden><label id="target-dss-filter-wrap">DSS<select id="target-filter-dss" onchange="document.getElementById('target-filter-dso').value='';DmsTargets.load()"><option value="">All DSS</option></select></label><label>DSO<select id="target-filter-dso" onchange="DmsTargets.load()"><option value="">All DSO</option></select></label></div>
+                        <label>Reporting month<input type="month" id="target-month" onchange="DmsTargets.loadCached()"></label>
+                        <label>Performance metric<select id="target-metric" onchange="DmsTargets.loadCached()"><option value="cico">CICO (BDT)</option><option value="ci">Cash In (BDT)</option><option value="co">Cash Out (BDT)</option><option value="islamic">Islamic CICO (BDT)</option><option value="five">5 Lac Uddokta Count</option></select></label>
+                        <div id="target-admin-filters" hidden><label id="target-dss-filter-wrap">DSS<select id="target-filter-dss" onchange="document.getElementById('target-filter-dso').value='';DmsTargets.loadCached()"><option value="">All DSS</option></select></label><label>DSO<select id="target-filter-dso" onchange="DmsTargets.loadCached()"><option value="">All DSO</option></select></label></div>
                         <button type="button" class="btn executive-refresh" onclick="DmsTargets.load()">↻ Refresh overview</button>
                         <p class="executive-filter-note">Achievement comes from uploaded Morning Reports. Filters apply to every chart.</p>
                     </aside>
@@ -2688,7 +2688,7 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
                     const index=await firebaseValueOnce('visit_reports_index');
                     return index&&Object.keys(index).length?index:firebaseValueOnce('visit_reports',ref=>ref.orderByChild('timestamp').limitToLast(500));
                 })();
-                const targets = activeId==='view-dashboard' ? window.DmsTargets?.load()?.catch(err => {
+                const targets = activeId==='view-dashboard' ? window.DmsTargets?.loadCached()?.catch(err => {
                     console.warn('Dashboard target refresh failed:', err);
                 }) : undefined;
                 const data = await visits;
@@ -2744,7 +2744,7 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
             finally {
                 if (active()) {
                     serverUpdatePollJob = null;
-                    if (!document.hidden && currentUser && document.body?.classList.contains('app-logged-in')) serverUpdatePollTimer = setTimeout(pollServerUpdateSignal, 15000);
+                    if (!document.hidden && currentUser && document.body?.classList.contains('app-logged-in')) serverUpdatePollTimer = setTimeout(pollServerUpdateSignal, liveUpdateSignalReady ? 60000 : 15000);
                 }
             }
         }
@@ -6111,7 +6111,7 @@ function applyMorningReportData(data,source){
     currentMorningReport={headers:data.headers,rows:scoped,fileName:data.fileName||'',uploadedBy:data.uploadedBy||'',uploadedAt:data.uploadedAt||0};
     populateMorningFilters();
     renderMorningReport();
-    if(document.getElementById('view-dashboard')?.classList.contains('active'))window.DmsTargets?.load();
+    if(document.getElementById('view-dashboard')?.classList.contains('active'))window.DmsTargets?.loadCached();
     // Morning type is the authoritative type used by Afternoon/Evening.
     if(currentAfternoonReport&&Array.isArray(currentAfternoonReport.rows)&&currentAfternoonReport.rows.length)renderAfternoonReport();
     setMorningStatus('morning-report-status',`${scoped.length} rows updated in real time${data.fileName?' from '+data.fileName:''}${source?' • '+source:''}.`,'ok');
@@ -7067,12 +7067,16 @@ function handleDmsUpdateSignal(signal){
     if(signature===lastServerUpdateSignature)return;
     lastServerUpdateSignature=signature;
     if(signal.type==='monthly-performance')return;
-    db?.refreshScopedReads?.(signal.type);
+    if(['morning','assignment','uddokta_master','target'].includes(signal.type)){
+        window.DmsTargets?.invalidate();
+        if(document.getElementById('view-dashboard')?.classList.contains('active'))window.DmsTargets?.loadCached();
+    }
+    if(signal.type!=='target')db?.refreshScopedReads?.(signal.type);
 }
 function startLiveUpdateSignal(){
     if(!db||liveUpdateSignalRef)return;
     liveUpdateSignalRef=db.ref('dms_live_update_signal');
-    liveUpdateSignalRef.on('value',snap=>{liveUpdateSignalReady=true;handleDmsUpdateSignal(snap.val());},err=>console.warn('Live update signal error:',err));
+    liveUpdateSignalRef.on('value',snap=>{liveUpdateSignalReady=true;handleDmsUpdateSignal(snap.val());},err=>{liveUpdateSignalReady=false;console.warn('Live update signal error:',err);});
 }
 async function refreshAllLiveData(force=false){
     if(!db||!currentUser||!document.body?.classList.contains('app-logged-in'))return false;
@@ -7386,7 +7390,7 @@ function isOlderUploadedReport(candidate,current){
 }
 </script>
 
-<script defer src="performance/executive.js?v=172&amp;build={{ site.github.build_revision }}"></script><script defer src="performance/targets.js?v=176&amp;build={{ site.github.build_revision }}"></script><script defer src="performance/analytics.js?v=188&amp;build={{ site.github.build_revision }}"></script><script defer src="performance/app.js?v=202&amp;build={{ site.github.build_revision }}"></script>
+<script defer src="performance/executive.js?v=172&amp;build={{ site.github.build_revision }}"></script><script defer src="performance/targets.js?v=177&amp;build={{ site.github.build_revision }}"></script><script defer src="performance/analytics.js?v=188&amp;build={{ site.github.build_revision }}"></script><script defer src="performance/app.js?v=202&amp;build={{ site.github.build_revision }}"></script>
 
 
 <link rel="stylesheet" href="assets/glass.css?v=242&amp;build={{ site.github.build_revision }}">
