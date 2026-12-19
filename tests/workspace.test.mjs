@@ -62,3 +62,12 @@ test('overview and reports agree that unmarked staff become absent at Dhaka noon
  assert.equal(w.run("getReport().rows[0].status"),'Absent');
  assert.match(w.run('renderDashboard()'),/<span>Absent<\/span>[^\n]*?<b>1<\/b>/);
 });
+
+test('resigned employee appears with Restore and restores only directory metadata',async()=>{
+ const w=workspace();w.context.seed=[{...employee,code:'840',...C.employeeDeletion(employee,'2026-12-18','2026-12-18T12:00:00Z','admin')},{id:'p1',kind:'punch',employee:'e1',time:'09:00',date:'2026-12-17'}];
+ w.run("state.records=seed;state.identity={role:'Admin'};state.page='employees';state.employeeSearch='840';render()");
+ assert(w.nodes.app.innerHTML.includes('Resigned'));assert(w.nodes.app.innerHTML.includes('data-action="employee-restore"'));assert(!w.nodes.app.innerHTML.includes('data-action="employee-edit"'));assert(!w.nodes.app.innerHTML.includes('data-employee-select="e1"'));
+ w.run("restoreEmployeeDialog('e1')");assert(w.nodes['dialog-body'].innerHTML.includes('Restore employee'));assert.equal(w.captured.length,0);
+ await w.run("restoreEmployee('e1')");const update=w.captured[0].value;assert.equal(update['e1/deleted'],false);assert.equal(update['e1/restoredBy'],'dms_admin');assert.equal(Object.keys(update).length,4);assert(!('p1' in update));assert(!('e1/active' in update));assert(!('e1/inactiveFrom' in update));
+ w.run("state.identity={role:'DSO'}");await assert.rejects(w.run("restoreEmployee('e1')"),/Admin or DM/);assert.equal(w.captured.length,1);
+});

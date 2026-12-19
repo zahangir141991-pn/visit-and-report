@@ -39,3 +39,17 @@ test('DM consolidation preserves punches and leave, ignores unrelated people and
  assert.equal(C.prepareDmMerge([dm,duplicate],{...dm,allBranchAttendance:false},'e1').ids.length,0);
 });
 test('additional public IPs are exact reviewed addresses, never CIDR or wildcards',()=>{assert.deepEqual(C.approvedPublicIps('103.1.2.3,103.1.2.4 103.1.2.3'),['103.1.2.3','103.1.2.4']);assert.throws(()=>C.approvedPublicIps('*'));assert.throws(()=>C.approvedPublicIps('103.1.2.0/24'));assert.throws(()=>C.approvedPublicIps('103.1.2.999'));assert.throws(()=>C.approvedPublicIps(Array.from({length:9},(_,i)=>'103.1.2.'+i).join(',')));});
+
+test('resigned profiles are searchable by device ID and reserve their identity',()=>{
+ const resigned={...employee,kind:'employee',employeeId:'EMP840',code:'840',name:'Synthetic Employee',...C.employeeDeletion(employee,'2026-12-18','2026-12-18T12:00:00Z','admin')};
+ assert.deepEqual(C.filterEmployeeDirectory([employee,resigned],{search:' 840 ',status:'all'}),[resigned]);
+ assert.deepEqual(C.filterEmployeeDirectory([resigned],{search:'840',status:'deleted'}),[resigned]);
+ assert.equal(C.filterEmployeeDirectory([resigned],{status:'active'}).length,0);
+ assert.throws(()=>C.validateEmployee({...resigned,id:'new'},[resigned],'new'),/840.*Resigned.*Restore/);
+ const patch=C.employeeRestoration(resigned,[resigned],'2026-12-19T12:00:00Z','admin');
+ assert.deepEqual(Object.keys(patch).sort(),['deleted','restoredAt','restoredBy','updatedAt']);
+ const restored={...resigned,...patch};assert.equal(restored.id,resigned.id);assert.equal(restored.active,false);assert.equal(restored.inactiveFrom,resigned.inactiveFrom);assert.equal(C.eligible(restored,'2026-12-19'),C.eligible(resigned,'2026-12-19'));
+ assert.throws(()=>C.employeeRestoration(resigned,[resigned,{kind:'pushjob',employee:resigned.id,action:'delete_user',status:'Sent'}],'now','admin'),/pending/);
+ assert.throws(()=>C.employeeRestoration(resigned,[resigned,{...resigned,id:'other',deleted:false}],'now','admin'),/ID already exists/);
+ assert.throws(()=>C.employeeRestoration({...resigned,mergedInto:'other'},[],'now','admin'),/cannot be restored/);
+});
