@@ -22,7 +22,7 @@ test('old private disk caches purged without deleting device or retry tokens',()
 test('public HTML has no embedded master payload or local password fallback',()=>{
  assert.ok(!source.includes('EMBEDDED_MASTER_GZIP_BASE64'));
  assert.ok(!source.includes("localStorage.setItem('dm_app_passwords'"));
- const login=source.slice(source.indexOf('let cloudAuth;',source.indexOf('async function login(')),source.indexOf('userPasswords[user]=pass;'));
+ const login=source.slice(source.indexOf('let cloudAuth;',source.indexOf('async function login(')),source.indexOf('savePasswords();',source.indexOf('let cloudAuth;',source.indexOf('async function login('))));
  assert.match(login,/await signInDmsServer\(user,pass,\{waitForDatabase:false\}\)/);assert.ok(!source.includes('async function readCloudAuth('));
  assert.ok(!login.includes('saveCloudAuth'));assert.ok(!login.includes('userPasswords['));
 });

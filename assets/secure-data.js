@@ -40,19 +40,19 @@
     orderByChild:order=>ref(path,{...q,order}),orderByKey:()=>ref(path,{...q,order:'$key'}),equalTo:equal=>ref(path,{...q,equal}),startAt:start=>ref(path,{...q,start}),endAt:end=>ref(path,{...q,end}),limitToFirst:first=>ref(path,{...q,first,order:q.order||'$key'}),limitToLast:last=>ref(path,{...q,last,order:q.order||'$key'}),
     once:async(event,ok,fail)=>{try{if(event!=='value')throw Error('Unsupported scoped event');const value=snapshot(select(await request(path),q),result.key);ok?.(value);return value;}catch(e){fail?.(e);throw e;}},
     on:(event,callback,fail)=>{if(event!=='value')throw Error('Unsupported scoped event');
-      const h={active:true,timer:null,path,root:path.split('/')[0],lastStarted:0};own.add(h);subscriptions.add(h);let previous;
+      const h={active:true,timer:null,path,root:path.split('/')[0],lastStarted:0,unchanged:0};own.add(h);subscriptions.add(h);let previous;
       const schedule=delay=>{clearTimeout(h.timer);if(h.active)h.timer=setTimeout(poll,delay);};
       const poll=async()=>{if(!h.active)return;clearTimeout(h.timer);
         if(paused()||!visibleFor(path)){schedule(60000);return;}
         if(h.busy){h.pending=true;return;}
         h.busy=true;h.lastStarted=Date.now();
-        try{const value=select(await request(path),q),encoded=JSON.stringify(value);if(h.active&&encoded!==previous){previous=encoded;callback(snapshot(value,result.key));}}
+        try{const value=select(await request(path),q),encoded=JSON.stringify(value);if(h.active&&encoded!==previous){previous=encoded;h.unchanged=0;callback(snapshot(value,result.key));}else if(h.active){h.unchanged=Math.min(3,h.unchanged+1);}}
         catch(e){if(h.active)fail?.(e);}
-        finally{h.busy=false;if(h.active){const pending=h.pending;h.pending=false;schedule(pending?refreshGap(h.root):interval(path));}}
+        finally{h.busy=false;if(h.active){const pending=h.pending;h.pending=false;schedule(pending?refreshGap(h.root):Math.min(900000,interval(path)*(1+h.unchanged)));}}
       };
       // Coalesce bursts of update signals. A trailing poll still observes changes
       // that happened during the previous request.
-      h.refresh=()=>{if(!h.active||paused()||!visibleFor(path))return;if(h.busy){h.pending=true;return;}const delay=Math.max(0,refreshGap(h.root)-(Date.now()-h.lastStarted));schedule(delay);};
+      h.refresh=()=>{if(!h.active||paused()||!visibleFor(path))return;h.unchanged=0;if(h.busy){h.pending=true;return;}const delay=Math.max(0,refreshGap(h.root)-(Date.now()-h.lastStarted));schedule(delay);};
       h.callback=callback;poll();return callback;},
 
     off:(event,callback)=>{for(const h of own)if(!callback||h.callback===callback){h.active=false;clearTimeout(h.timer);subscriptions.delete(h);own.delete(h);}},

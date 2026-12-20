@@ -5,7 +5,10 @@ layout: null
 <html lang="bn">
 <head>
     <meta charset="UTF-8">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' https://www.gstatic.com https://cdn.jsdelivr.net https://cdn.sheetjs.com 'unsafe-inline'; script-src-elem 'self' https://www.gstatic.com https://cdn.jsdelivr.net https://cdn.sheetjs.com 'sha256-MdXe9NMk3/XZMVv2cM9W+2gHSP98MViT3xXUKJM5MAQ=' 'sha256-Xf1ZNOnl6Y6r1CcWB/l4Zgml5xYXIjcc6FYkcL7DR0U=' 'sha256-C38eXcQog3nYdelXsI7LNAgyNZzZE78ZpTxuwHJXOrs=' 'sha256-0M0wPF91FjDW+dGcIV6XC2khm3dY78AcQj9IYfWYjOI='; script-src-attr 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://visit-report-ea224-default-rtdb.firebaseio.com https://*.firebaseio.com wss://*.firebaseio.com https://*.googleapis.com https://nominatim.openstreetmap.org https://dms-attendance-login.zahangir-ithome.workers.dev; img-src 'self' data: blob: https://*.tile.openstreetmap.org; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'self' https://visit-report-ea224.firebaseapp.com; upgrade-insecure-requests">
     <script>
+    if(window.top!==window.self)document.documentElement.dataset.dmsFramed='true';
     if(window.isSecureContext&&typeof window.PublicKeyCredential==='function')
         document.documentElement.dataset.dmsPasskeySupported='true';
     try {
@@ -16,6 +19,7 @@ layout: null
     } catch (_) {}
     </script>
     <style>
+        html[data-dms-framed]{display:none!important}
         #dms-session-loading{display:none}
         html[data-dms-restoring] body:not(.app-logged-in) #view-login{display:none!important;visibility:hidden!important}
         html[data-dms-restoring] body:not(.app-logged-in) #dms-session-loading{display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:1rem;text-align:center;color:inherit}
@@ -25,15 +29,14 @@ layout: null
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://visit-report-ea224-default-rtdb.firebaseio.com https://*.firebaseio.com wss://*.firebaseio.com https://*.googleapis.com https://nominatim.openstreetmap.org https://dms-attendance-login.zahangir-ithome.workers.dev; img-src 'self' data: blob: https://*.tile.openstreetmap.org; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DMS</title>
     <link rel="preconnect" href="https://www.gstatic.com">
     <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
     <link rel="preconnect" href="https://dms-attendance-login.zahangir-ithome.workers.dev" crossorigin>
     <link rel="modulepreload" href="assets/dms-passkey-browser.mjs?build={{ site.github.build_revision }}">
-    <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js">
-    <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js">
+    <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js" crossorigin="anonymous" integrity="sha384-4gq9w/AGf72FXdNQ3Kn3EqWP7633NbCMjpYHt8YCZyXf23o2opcuAr4cif41tLrC">
+    <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js" crossorigin="anonymous" integrity="sha384-xtdq4MQqPj1dB5DQsuw9O7dh4kHhMP/Wp5u8O1jiaWiou13ZfJIgiccjtVK2pBhL">
     <script src="assets/theme.js?v=219&amp;build={{ site.github.build_revision }}"></script>
     <link rel="stylesheet" href="assets/glass.css?v=242&amp;build={{ site.github.build_revision }}">
     <script defer src="assets/secure-data.js?v=168&amp;build={{ site.github.build_revision }}"></script>
@@ -1438,7 +1441,7 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
                     </div>
                     <div class="form-group">
                         <label>New Password</label>
-                        <input type="password" id="admin-new-password" minlength="8" maxlength="256" autocomplete="new-password" placeholder="Enter new password">
+                        <input type="password" id="admin-new-password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Enter new password">
                     </div>
                     <div style="display:flex;gap:8px;flex-wrap:wrap;">
                         <label for="admin-confirm-password">Your current Admin password</label><input id="admin-confirm-password" type="password" autocomplete="current-password" placeholder="Confirm Admin password">
@@ -1868,11 +1871,21 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
             measurementId: "G-X1P16D5JP2"
         };
 
+        const runtimeScriptIntegrity = Object.freeze({
+            'xlsx': 'sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT',
+            'chart': 'sha384-vsrfeLOOY6KuIYKDlmVH5UiBmgIdB1oEf7p01YgWHuqmOHfZr374+odEv96n9tNC',
+            'firebase-app': 'sha384-4gq9w/AGf72FXdNQ3Kn3EqWP7633NbCMjpYHt8YCZyXf23o2opcuAr4cif41tLrC',
+            'firebase-auth': 'sha384-xtdq4MQqPj1dB5DQsuw9O7dh4kHhMP/Wp5u8O1jiaWiou13ZfJIgiccjtVK2pBhL',
+            'firebase-database': 'sha384-5PDE6CZvnNIJI5xu68GIFoOO3U73lAnRLBwPBmmKjWnYnYwKEHWr/ghtGooEOXGb',
+        });
         const runtimeScriptPromises = new Map();
         function loadRuntimeScript(key, src) {
             if (runtimeScriptPromises.has(key)) return runtimeScriptPromises.get(key);
             const promise = new Promise((resolve, reject) => {
                 const script = document.createElement('script');
+                if (!runtimeScriptIntegrity[key]) { reject(new Error('Unapproved runtime library')); return; }
+                script.integrity = runtimeScriptIntegrity[key];
+                script.crossOrigin = 'anonymous';
                 script.src = src;
                 script.async = true;
                 script.dataset.runtimeLibrary = key;
@@ -1908,7 +1921,7 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
 
         function ensureXlsxSdk() {
             if (window.XLSX) return Promise.resolve(true);
-            return loadRuntimeScript('xlsx', 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+            return loadRuntimeScript('xlsx', 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js');
         }
 
         function loadPostLoginLibraries() {
@@ -2058,7 +2071,6 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
         try { if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(list=>Promise.all(list.map(r=>r.unregister()))).catch(()=>{}); } catch (_) {}
 
         // Credentials remain only in this tab's memory for the current login session.
-        let userPasswords = {};
         const fixedUserIds = ['admin','zahangir','alamin','sohag','imran','rubel','shofiq'];
         try { localStorage.removeItem('dm_app_passwords'); } catch (_) {}
 
@@ -2428,16 +2440,14 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
         async function renewDmsSessionForWrite(user,generation){
             if(!user||currentUser!==user||appSessionGeneration!==generation)throw Error('Login session changed');
             if(dmsWriteSessionRenewal?.user===user&&dmsWriteSessionRenewal.generation===generation)return dmsWriteSessionRenewal.promise;
-            const password=userPasswords[user];
-            if(typeof password!=='string'||!password)throw Error('Session শেষ হয়েছে। Logout করে আবার Sign in করুন।');
+            const account=firebase.auth().currentUser;
+            if(!account||account.uid!=='dms_'+user)throw Error('Session শেষ হয়েছে। Logout করে আবার Login করুন।');
             const job={user,generation,promise:null};
             job.promise=(async()=>{
-                const result=await signInDmsServer(user,password);
-                if(currentUser!==user||appSessionGeneration!==generation){
-                    if(firebase.auth().currentUser?.uid==='dms_'+user)await firebase.auth().signOut();
-                    throw Error('Login session changed');
-                }
-                if(result.forceChange)throw Error('আগে আপনার password পরিবর্তন করুন।');
+                // Refresh the verified Firebase token, never retain/replay a plaintext password.
+                const token=await account.getIdTokenResult(true);
+                if(currentUser!==user||appSessionGeneration!==generation||firebase.auth().currentUser!==account)throw Error('Login session changed');
+                if(token.claims?.dmsAuthenticated!==true||token.claims?.dmsPasswordChangeRequired!==false)throw Error('আবার Login করুন।');
                 return true;
             })().finally(()=>{if(dmsWriteSessionRenewal===job)dmsWriteSessionRenewal=null;});
             dmsWriteSessionRenewal=job;return job.promise;
@@ -2931,7 +2941,7 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
                 // Start SDK/persistence setup alongside the server challenge, not after it.
                 preparation.catch(() => {});
                 const [{startAuthentication},{options}]=await Promise.all([
-                    import('./assets/dms-passkey-browser.mjs?build={{ site.github.build_revision }}'),
+                    import('./assets/dms-passkey-browser.mjs?build='+encodeURIComponent(deployedRevision||'')),
                     authServerRequest('/passkey/login/start',{userId:user})
                 ]);
                 const biometricStarted=dmsLoginTiming?performance.now():0;
@@ -2966,7 +2976,7 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
             button.disabled=true;
             status.textContent='Passkey যাচাই হচ্ছে…';
             try{
-                const {startRegistration}=await import('./assets/dms-passkey-browser.mjs?build={{ site.github.build_revision }}');
+                const {startRegistration}=await import('./assets/dms-passkey-browser.mjs?build='+encodeURIComponent(deployedRevision||''));
                 if(!current())return;
                 const {options}=await authServerRequest('/passkey/register/start',{idToken:await account.getIdToken(),password});
                 input.value='';
@@ -3007,7 +3017,8 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
             // Begin the network request immediately; decorative layout never blocks it.
             requestAnimationFrame(()=>{if(loginInProgress&&!currentUser)animateAuthDoor(loginButton);});
             try{cloudAuth=await signInDmsServer(user,pass,{waitForDatabase:false});}catch(e){showLoginAlert(e.name==='AbortError'?'Login server সময়মতো উত্তর দেয়নি। আবার চেষ্টা করুন।':e.message,'error');return false;}
-            userPasswords[user]=pass;savePasswords();
+            savePasswords();
+            if(passEl)passEl.value='';
 
 
             if(dmsLoginTiming)dmsLoginTiming.uiStarted=performance.now();
@@ -3202,7 +3213,7 @@ function clearPrivateSessionData(){
  document.getElementById('dms-login-speed')?.remove();dmsLoginTiming=null;
  window.clearMtdDegrowthReport?.();
  window.clearDssReportSummary?.();
- privateDataStorage.clear();purgePersistentPrivateData();userPasswords={};
+ privateDataStorage.clear();purgePersistentPrivateData();
  uddoktaDB=[];authoritativeUddoktaDB=[];reportsData=[];kycRecords=[];
  kycSnapshotLoaded=false;kycSnapshotBusy=false;kycSnapshotError='';kycSnapshotJob=null;
  dssDsoAssignmentIndex.clear();commonDssDsoAssignmentsLoaded=false;remoteMasterAuthorityMeta=null;
@@ -3341,6 +3352,10 @@ function clearPrivateSessionData(){
                 /^(?:password|qwerty|letmein|admin|welcome|changeme|abcd|abcdef|abc)(?:[0-9]+)?[!@#$]*$/.test(password);
         }
 
+        function isWeakNewDmsPassword(value) {
+            return isWeakDmsPassword(value) || value.trim().length < 12 || value.length > 256;
+        }
+
         async function changePassword() {
             const oldInput = document.getElementById('old-password');
             const newInput = document.getElementById('new-password');
@@ -3349,7 +3364,7 @@ function clearPrivateSessionData(){
             const newPass = newInput ? newInput.value.trim() : '';
             const confirmPass = confirmInput ? confirmInput.value.trim() : '';
             if(!currentUser||!oldPass){alert('Old Password দিন।');return;}
-            if(isWeakDmsPassword(newPass)){alert('কমপক্ষে ৮ অক্ষরের পাসওয়ার্ড দিন। শুধু সংখ্যা বা প্রচলিত দুর্বল পাসওয়ার্ড ব্যবহার করা যাবে না।');return;}
+            if(isWeakNewDmsPassword(newPass)){alert('কমপক্ষে ১২ অক্ষরের পাসওয়ার্ড দিন। শুধু সংখ্যা বা প্রচলিত দুর্বল পাসওয়ার্ড ব্যবহার করা যাবে না।');return;}
             if(newPass===oldPass){alert('New Password আলাদা হতে হবে।');return;}
             if(newPass!==confirmPass){alert('New Password এবং Confirm Password মিলছে না।');return;}
             const user=currentUser,generation=appSessionGeneration;
@@ -3379,8 +3394,8 @@ function clearPrivateSessionData(){
                 alert('Please select a user.');
                 return;
             }
-            if (isWeakDmsPassword(newPass)) {
-                alert('Use at least 8 characters. Numeric-only and common passwords are not allowed.');
+            if (isWeakNewDmsPassword(newPass)) {
+                alert('Use at least 12 characters. Numeric-only and common passwords are not allowed.');
                 return;
             }
 
@@ -5722,7 +5737,7 @@ let firebaseListenersStarted = false;
             const warmLoginSdk = () => {
                 if (currentUser || loginInProgress) return;
                 prepareDmsFirebaseSession().catch(() => {});
-                if (supportsDmsPasskeys()) import('./assets/dms-passkey-browser.mjs?build={{ site.github.build_revision }}').catch(() => {});
+                if (supportsDmsPasskeys()) import('./assets/dms-passkey-browser.mjs?build='+encodeURIComponent(deployedRevision||'')).catch(() => {});
             };
             loginView?.addEventListener('focusin', warmLoginSdk);
             // Start authentication preparation as soon as the login screen is ready,
