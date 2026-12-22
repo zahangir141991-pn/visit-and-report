@@ -71,3 +71,9 @@ test('resigned employee appears with Restore and restores only directory metadat
  await w.run("restoreEmployee('e1')");const update=w.captured[0].value;assert.equal(update['e1/deleted'],false);assert.equal(update['e1/restoredBy'],'dms_admin');assert.equal(Object.keys(update).length,4);assert(!('p1' in update));assert(!('e1/active' in update));assert(!('e1/inactiveFrom' in update));
  w.run("state.identity={role:'DSO'}");await assert.rejects(w.run("restoreEmployee('e1')"),/Admin or DM/);assert.equal(w.captured.length,1);
 });
+
+test('report pagination renders only the visible rows and preserves totals',()=>{
+ const w=workspace();w.context.sample=Array.from({length:61},(_,i)=>i+1);
+ const html=w.run("state.pages.reports=2;state.sizes.reports=25;let calls=0;const page=paged('reports',['Row'],sample,undefined,n=>{calls++;return [n]});({page,calls})");
+ assert.equal(html.calls,25);assert(html.page.includes('Showing 26–50 of 61'));assert(html.page.includes('<td>26</td>'));assert(!html.page.includes('<td>25</td>'));
+});
