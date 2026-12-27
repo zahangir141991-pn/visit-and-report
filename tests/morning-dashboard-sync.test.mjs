@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';
-const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),targets=fs.readFileSync(new URL('../performance/targets.js',import.meta.url),'utf8');
+const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8')+'\n'+fs.readFileSync(new URL('../dms-app.js',import.meta.url),'utf8'),targets=fs.readFileSync(new URL('../performance/targets.js',import.meta.url),'utf8');
 const block=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
 function setup({rejectHistory=false,changeSession=false}={}){
  const elements=new Map(),writes=[],statuses=[],cache=[],state={active:'view-dashboard',done:0,failed:0,targetReads:0,rawReads:0,applied:0};
