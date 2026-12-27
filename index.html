@@ -1622,6 +1622,7 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
                         <div><label>DSO</label><select id="morning-report-dso" onchange="renderMorningReport()"><option value="">All DSO</option></select></div>
                         <div><label>Uddokta Type</label><select id="morning-report-agent-type" onchange="renderMorningReport()"><option value="all">All Uddokta</option><option value="zero-b2b">Last Day ZERO B2B</option><option value="zero-b2b-mtd">MTD ZERO B2B</option><option value="cash-in">Cash In Uddokta</option><option value="cash-out">Cash Out Uddokta</option></select></div>
                         <div><label>Uddokta Search</label><input type="search" id="morning-report-search" placeholder="Name / number search" oninput="scheduleReportRender('morning')"></div>
+                        <button type="button" class="btn" style="background:#087d50;color:white" id="wa-morning" onclick="openFilteredWhatsApp('morning')" disabled>WhatsApp Share</button>
                         <button type="button" class="btn btn-sec hidden" id="btn-download-morning" onclick="downloadMorningReport()" disabled>📥 Download Excel</button>
                     </div>
                     <div id="morning-report-status" class="morning-status hidden" aria-hidden="true">Morning Report is loading...</div>
@@ -1690,6 +1691,7 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
                         <div><label>DSO</label><select id="afternoon-report-dso" onchange="renderAfternoonReport()"><option value="">All DSO</option></select></div>
                         <div><label>Uddokta Type</label><select id="afternoon-report-agent-type" onchange="renderAfternoonReport()"><option value="all">All Uddokta</option><option value="zero-b2b">ZERO B2B</option><option value="cash-in">Cash In Uddokta</option><option value="cash-out">Cash Out Uddokta</option></select></div>
                         <div><label>Uddokta Search</label><input type="search" id="afternoon-report-search" placeholder="Name / number search" oninput="scheduleReportRender('afternoon')"></div>
+                        <button type="button" class="btn" style="background:#087d50;color:white" id="wa-afternoon" onclick="openFilteredWhatsApp('afternoon')" disabled>WhatsApp Share</button>
                         <button type="button" class="btn btn-sec hidden" id="btn-download-afternoon" onclick="downloadAfternoonReport()" disabled>📥 Download Excel</button>
                     </div>
                     <div id="afternoon-report-status" class="morning-status hidden" aria-hidden="true">Afternoon/Evening Report is loading...</div>
@@ -6388,6 +6390,93 @@ function previousMorningAmounts(report, role){
     return snapshot;
 }
 
+function openFilteredWhatsApp(kind){
+    const morning=kind==='morning', session=appSessionGeneration;
+    const allowed=()=>currentUser && session===appSessionGeneration &&
+        ['Admin','DM','DSO'].includes(getRoleInfo().role) &&
+        document.getElementById('view-'+kind+'-report')?.classList.contains('active');
+    if(!allowed())return;
+    if(morning)renderMorningReport();else renderAfternoonReport();
+    const report=morning?currentMorningReport:currentAfternoonReport;
+    const rows=report.filteredRows||[], cols=report.reportCols||[];
+    if(!rows.length||!cols.length)return alert('শেয়ার করার মতো উদ্যোক্তা নেই।');
+    const type=document.getElementById(kind+'-report-agent-type').selectedOptions[0].textContent;
+    const title=morning?'Morning':'Afternoon-Evening';
+    const name=[title,report.reportDate||report.asOf||getDhakaToday(),type].join('_').replace(/[^a-z0-9_-]/gi,'_');
+    const dialog=document.createElement('dialog');
+    dialog.id='report-wa-dialog';
+    dialog.style.cssText='margin:auto;padding:16px;width:min(94vw,760px);max-height:90dvh;overflow:auto;border:1px solid #94a3b8;border-radius:12px;background:#fff;color:#152e3b;font:14px system-ui';
+    dialog.innerHTML=`<form method="dialog"><button aria-label="Close" style="float:right;font-size:21px;background:none;border:none;color:#334155;cursor:pointer">✕</button></form>
+        <b>WhatsApp Share</b><p style="margin:6px 0"></p>
+        <div style="overflow:auto;max-height:44vh;border:1px solid #ddd"><canvas style="display:block;max-width:100%"></canvas></div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin:8px 0"><button class="btn btn-sec" data-prev>‹</button><span></span><button class="btn btn-sec" data-next>›</button></div>
+        <div style="display:flex;flex-wrap:wrap;gap:7px"><button class="btn" style="background:#087d50;color:white" data-png>Share PNG</button><button class="btn btn-sec" data-excel>Excel · All pages</button><a href="https://web.whatsapp.com/" target="_blank" rel="noopener noreferrer" style="color:#087d50;align-self:center">WhatsApp Web ↗</a></div>
+        <div role="status" style="margin-top:8px;font-size:13px"></div>`;
+    const el=s=>dialog.querySelector(s),canvas=el('canvas'),ctx=canvas.getContext('2d');
+    const png=el('[data-png]'),excel=el('[data-excel]'),note=el('[role=status]');
+    el('p').textContent=title+' · '+type+' · '+rows.length+' উদ্যোক্তা';
+    let page=0,imageFile,bookFile,revision=0;
+    const size=40,pages=Math.ceil(rows.length/size);
+    const live=()=>dialog.open&&allowed();
+    const values=row=>cols.map(c=>String(c.value(row)??''));
+    const native=file=>!!(navigator.share&&navigator.canShare?.({files:[file]}));
+    async function send(file){
+        if(!file||!live())return;
+        if(native(file)){
+            try{await navigator.share({files:[file]});return;}
+            catch(e){if(e.name==='AbortError'||!live())return;}
+        }
+        const link=document.createElement('a');link.href=URL.createObjectURL(file);link.download=file.name;link.click();
+        setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+        note.textContent='ডাউনলোড করা ফাইলটি WhatsApp-এ 📎 দিয়ে যুক্ত করুন।';
+    }
+    function draw(){
+        const id=++revision,start=page*size,part=rows.slice(start,start+size).map(values);
+        const grid=[cols.map(c=>c.title),...part];
+        el('[data-prev]').disabled=!page;el('[data-next]').disabled=page===pages-1;
+        el('span').textContent=(start+1)+'–'+(start+part.length)+' / '+rows.length;
+        png.disabled=true;imageFile=null;
+        const font='17px Arial, sans-serif';ctx.font='bold '+font;
+        const widths=cols.map((c,i)=>Math.min(c.key==='agentName'?360:270,Math.max(...grid.map(r=>Math.ceil(ctx.measureText(r[i]).width)+18))));
+        canvas.width=1+widths.reduce((x,y)=>x+y,0);canvas.height=grid.length*32+1;
+        ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.fillStyle='#e2f2eb';ctx.fillRect(0,0,canvas.width,32);
+        ctx.strokeStyle='#667580';ctx.fillStyle='#142532';ctx.textBaseline='middle';
+        grid.forEach((r,j)=>{let x=0;ctx.font=j?font:'bold '+font;
+            r.forEach((v,i)=>{const w=widths[i],right=j&&cols[i].number;
+                ctx.strokeRect(x+.5,j*32+.5,w,32);ctx.textAlign=right?'right':'left';
+                ctx.fillText(v,right?x+w-7:x+7,j*32+16,w-14);x+=w;});});
+        canvas.toBlob(blob=>{
+            if(!live()||revision!==id)return;
+            if(!blob){note.textContent='PNG তৈরি হয়নি। Excel ব্যবহার করুন।';return;}
+            imageFile=new File([blob],name+'_'+(page+1)+'-of-'+pages+'.png',{type:'image/png'});
+            png.textContent=(native(imageFile)?'Share':'Download')+' PNG ('+(page+1)+'/'+pages+')';
+            note.textContent=native(imageFile)?'শেয়ার মেনু থেকে WhatsApp ও প্রাপক বেছে নিন।':'ফাইল ডাউনলোড করে WhatsApp-এ যুক্ত করুন।';
+            png.disabled=false;
+        },'image/png');
+    }
+    el('[data-prev]').onclick=()=>{if(live()&&page>0){page--;draw();}};
+    el('[data-next]').onclick=()=>{if(live()&&page+1<pages){page++;draw();}};
+    png.onclick=()=>send(imageFile);
+    excel.onclick=async()=>{
+        if(!live())return;
+        if(bookFile)return send(bookFile);
+        excel.disabled=true;
+        try{
+            await ensureXlsxSdk();if(!live())return;
+            const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet([cols.map(c=>c.title),...rows.map(values)]);
+            ws['!cols']=cols.map(c=>({wch:c.key==='agentName'?32:Math.max(17,c.title.length+2)}));
+            XLSX.utils.book_append_sheet(wb,ws,'Report');
+            bookFile=new File([XLSX.write(wb,{type:'array',bookType:'xlsx'})],name+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+            if(native(bookFile)&&!navigator.userActivation?.isActive){excel.textContent='Share Excel';note.textContent='Excel প্রস্তুত। Share Excel চাপুন।';return;}
+            await send(bookFile);
+        }catch{note.textContent='Excel তৈরি হয়নি। আবার চেষ্টা করুন।';}finally{excel.disabled=false;}
+    };
+    document.body.append(dialog);dialog.showModal();
+    const timer=setInterval(()=>{if(!allowed())dialog.close();},500);
+    dialog.onclose=()=>{clearInterval(timer);dialog.remove();};
+    draw();
+}
 function renderMorningReport(){
     if(!document.getElementById('view-morning-report')?.classList.contains('active'))return;
     updateReportUploadMeta('morning',currentMorningReport);
@@ -6472,6 +6561,7 @@ function renderMorningReport(){
     if(head)head.innerHTML=reportHeaderHtml('morning',reportCols);
     const visibleRows=reportPageRows('morning',filtered);
     if(body)body.innerHTML=filtered.length?visibleRows.map(r=>'<tr class="'+(isMorningZero(r)?'zero-b2b-row':'')+'">'+reportCols.map(c=>reportCellHtml(c,r)).join('')+'</tr>').join(''):'<tr><td colspan="'+reportCols.length+'">'+(map.status>=0?'No matching active Uddokta found.':'Active status column is missing from this report.')+'</td></tr>';
+    const wa=document.getElementById('wa-morning');wa.hidden=!['Admin','DM','DSO'].includes(role.role);wa.disabled=!filtered.length;
     const dl=document.getElementById('btn-download-morning');if(dl)dl.disabled=!filtered.length;
     currentMorningReport.filteredRows=filtered;currentMorningReport.reportCols=reportCols;
 }
@@ -6710,6 +6800,7 @@ function renderAfternoonReport(){
     if(head)head.innerHTML=reportHeaderHtml('afternoon',cols);
     const visibleRows=reportPageRows('afternoon',filtered);
     if(body)body.innerHTML=filtered.length?visibleRows.map(r=>'<tr class="'+(isZeroB2BRow(r)?'zero-b2b-row':'')+'">'+cols.map(c=>reportCellHtml(c,r)).join('')+'</tr>').join(''):'<tr><td colspan="'+cols.length+'">No matching data found.</td></tr>';
+    const wa=document.getElementById('wa-afternoon');wa.hidden=!['Admin','DM','DSO'].includes(role.role);wa.disabled=!filtered.length;
     const dl=document.getElementById('btn-download-afternoon');if(dl)dl.disabled=!filtered.length;
     currentAfternoonReport.filteredRows=filtered;currentAfternoonReport.reportCols=cols;
 }
