@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const source=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const source=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8')+'\n'+fs.readFileSync(new URL('../dms-app.js',import.meta.url),'utf8');
 test('private cache requires login and clears between sessions',()=>{
  const fragment=source.slice(source.indexOf('const privateDataStorage='),source.indexOf('function purgePersistentPrivateData'));
  const context=vm.createContext({});

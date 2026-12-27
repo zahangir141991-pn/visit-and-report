@@ -1,0 +1,18 @@
+name: DMS login guard
+on:
+  pull_request:
+    paths: ['index.html', 'dms-app.js', 'tests/login-release-guard.mjs', '.github/workflows/login-guard.yml']
+  push:
+    branches: [main]
+    paths: ['index.html', 'dms-app.js', 'tests/login-release-guard.mjs', '.github/workflows/login-guard.yml']
+permissions:
+  contents: read
+jobs:
+  login:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node tests/login-release-guard.mjs

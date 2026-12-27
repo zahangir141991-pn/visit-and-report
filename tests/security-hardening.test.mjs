@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {createHash} from 'node:crypto';
-const source=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const source=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8')+'\n'+fs.readFileSync(new URL('../dms-app.js',import.meta.url),'utf8');
 function block(from,to){const start=source.indexOf(from);assert(start>=0);return source.slice(start,source.indexOf(to,start));}
 test('all inline script elements are covered by the Pages-stable SHA256 policy',()=>{
  const policy=source.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)[1];
