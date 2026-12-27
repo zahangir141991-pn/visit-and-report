@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';
-const source=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const source=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8')+'\n'+fs.readFileSync(new URL('../dms-app.js',import.meta.url),'utf8');
 const start=source.indexOf('async function claimUniqueKyc('),end=source.indexOf('\nasync function verifyKycSaved',start),fragment=source.slice(start,end);
 function context({all={},write,readback}={}){let reads=0;const c=vm.createContext({readKycServer:async()=>++reads===1?all:readback,visitRestRequest:write,assertKycNumberAvailable(){},kycIsOwnAttempt:(r,t,u)=>r?.submissionToken===t&&r?.submittedBy===u});vm.runInContext(fragment,c);return c;}
 const record={id:'kyc_fixture',uddoktaNumber:'01700000001',submittedBy:'01332517817',dsoWallet:'817',submissionToken:'fixture-token',createdAt:{'.sv':'timestamp'}};
