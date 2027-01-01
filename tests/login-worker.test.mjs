@@ -10,6 +10,8 @@ const der=await crypto.subtle.exportKey('pkcs8',key.privateKey);
 env={FIREBASE_SERVICE_ACCOUNT:JSON.stringify({type:'service_account',project_id:'visit-report-ea224',client_email:'test@visit-report-ea224.iam.gserviceaccount.com',private_key:'-----BEGIN PRIVATE KEY-----\n'+Buffer.from(der).toString('base64')+'\n-----END PRIVATE KEY-----'})};
 async function run(path,input,options={}){
  const old=globalThis.fetch;globalThis.fetch=async(url,opts={})=>{
+  options.onFetch?.(String(url),opts);
+  if(opts.method==='PUT'&&String(url).includes('/attendance_server/limits/')&&options.limitPutDelay){await new Promise(resolve=>setTimeout(resolve,options.limitPutDelay));options.onLimitPutDone?.()}
   if(opts.method==='PATCH'&&String(url).endsWith('/.json')){audits.push(JSON.parse(opts.body));return Response.json(true,{status:auditFails?503:200});}
   if(String(url)==='https://oauth2.googleapis.com/token')return Response.json({access_token:'mock',expires_in:3600});
   if(String(url).includes('/attendance_server/limits/')){const path=String(url);if(opts.method==='PUT'){limits.set(path,JSON.parse(opts.body));return Response.json(true)}return Response.json(limits.get(path)||null,{headers:{etag:'"limit"'}})}
@@ -60,4 +62,15 @@ test('admin reset requires another selected user and DSO 835 can sign in with th
  const login=await run('/login',{userId:'835',password:'new-testing-password'});
  assert.equal(login.status,200);
  assert.equal((await login.json()).userId,'01332517835');
+});
+
+test('account read overlaps eligible rate-limit writes but audit waits for both',async()=>{
+ limits.clear();audits=[];account={passwordHash:await sha('admin','known-password')};const events=[];
+ const r=await run('/login',{userId:'admin',password:'known-password'},{limitPutDelay:50,onLimitPutDone:()=>events.push('limit-written'),onFetch:(url,opts)=>{if(url.includes('/user_auth/'))events.push('account-read');if(opts.method==='PATCH')events.push('audit')}});
+ assert.equal(r.status,200);assert.equal(events.filter(x=>x==='limit-written').length,2);
+ assert.ok(events.indexOf('account-read')<events.indexOf('limit-written'));
+ assert.ok(events.indexOf('audit')>events.lastIndexOf('limit-written'));
+ let reads=0;for(let i=0;i<9;i++)assert.equal((await run('/login',{userId:'admin',password:'wrong'})).status,401);
+ const denied=await run('/login',{userId:'admin',password:'known-password'},{onFetch:url=>{if(url.includes('/user_auth/'))reads++}});
+ assert.equal(denied.status,429);assert.equal(reads,0);assert.equal(audits.length,1);assert.ok(!(await denied.json()).token);
 });
