@@ -19,9 +19,9 @@ function readTargetMetric(idToken,month,metric,useCache,user,session){
  return entry.promise;
 }
 function loadCached(){return load(true);}
-function wallet(v){const s=String(v??'').trim();return /^(?:0?1332517)?8(?:0[1-9]|[1-3]\d|4[0-6])$/.test(s)?s.slice(-3):'';}
+function wallet(v){const s=String(v??'').trim();return /^(?:0?1332517)?8(?:0[1-9]|[1-3]\d|4[0-7])$/.test(s)?s.slice(-3):'';}
 function amount(v){const s=String(v??'').trim().replace(/[,৳\s]/g,'');return /^\d+(?:\.\d+)?$/.test(s)?Number(s):NaN;}
-const header=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[^a-z\u0980-\u09ff]/g,'');
+const header=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[^a-z0-9\u0980-\u09ff]/g,'');
 const dsoHeaders=new Set(['dso','dsowallet','dsoid','dsonumber','dsono','dsowalletnumber','dsowalletno','ডিএসও','ডিএসওনম্বর']);
 const targetHeaders=new Set(['target','monthlytarget','txntarget','monthlytxntarget','targetamount','monthlytargetamount','transactiontarget','monthlytransactiontarget','targetbdt','monthlytargetbdt','টার্গেট','মাসিকটার্গেট','লক্ষ্যমাত্রা','মাসিকলক্ষ্যমাত্রা']);
 const phaseHeader=v=>{const raw=String(v??'').normalize('NFKC');if(/%|percent/i.test(raw))return '';const h=raw.toLowerCase().replace(/[^a-z0-9]/g,'');return /^(?:monthly)?(?:txn|transaction)?(?:target(?:amount)?(?:for)?)?(?:phase|part)0*([1-9][0-9]*)(?:target(?:amount)?|amount|bdt)?$/.exec(h)?.[1]||'';};
@@ -41,7 +41,7 @@ function parse(rows){
  });if(!Object.keys(out).length||Object.values(out).some(v=>!Number.isFinite(v)||v<=0))throw Error('প্রতি DSO-এর মোট Target শূন্যের বেশি হতে হবে।');return out;
 }
 function parseSheets(sheets){const candidates=sheets.filter(sheet=>columns(sheet.rows));if(!candidates.length)return parse([]);if(candidates.length>1)throw Error('একাধিক শিটে DSO ও Target আছে। আপলোডের জন্য শুধু একটি Target শিট রাখুন।');return parse(candidates[0].rows);}
-const workbookMetrics={ci:['dsowisecitarget','cashin'],co:['dsowisecotarget','cashout'],islamic:['nagadislamiccicotarget','islamiccico'],five:['lactarget','lacuddoktacount']};
+const workbookMetrics={ci:['dsowisecitarget','cashin'],co:['dsowisecotarget','cashout'],islamic:['nagadislamiccicotarget','islamiccico'],five:['lactarget','lacuddoktacount','5lac','5lactarget','5lacuddoktacount'],b2b20:['20kb2b','20kb2btarget','20kb2bcount','b2b20k','b2b20ktarget']};
 function importWorkbook(sheets){
  const targets=parseSheets(sheets);
  const sheet=sheets.find(sheet=>columns(sheet.rows)),c=columns(sheet.rows),headers=sheet.rows[c.index].map(header),metrics={};
@@ -53,7 +53,7 @@ function importWorkbook(sheets){
   for(const [i,row] of sheet.rows.slice(c.index+1).entries()){
    const d=wallet(row[c.d[0]]);if(!d||!Object.hasOwn(targets,d))continue;
    const value=amount(row[indices[0]]);
-   if(!Number.isFinite(value)||(metric==='five'&&!Number.isInteger(value)))throw Error('Invalid '+name+' in row '+(c.index+i+2));
+   if(!Number.isFinite(value)||(['five','b2b20'].includes(metric)&&!Number.isInteger(value)))throw Error('Invalid '+name+' in row '+(c.index+i+2));
    values[d]=value;
   }
   metrics[metric]=values;
@@ -79,6 +79,18 @@ function achievementMetrics(report,map){
    result[metric][d]=(result[metric][d]||0)+(metric==='five'?Number(v>=500000):v);
   }
  }
+ // Count unique active Uddoktas meeting Last Day B2B Send + Receive >= 20,000.
+ if([map.lastDayB2bs,map.lastDayB2br,map.agent,map.status].every(i=>Number.isInteger(i)&&i>=0)){
+  result.b2b20={};const qualifying=new Set();
+  for(const row of report.rows){
+   const d=wallet(row[map.dso]);if(!d)continue;result.b2b20[d]??=0;
+   if(String(row[map.status]??'').normalize('NFKC').trim().toUpperCase()!=='ACTIVE')continue;
+   const agent=String(row[map.agent]??'').trim().replace(/^(?:\+?88)(?=01\d{9}$)/,'');if(!agent)continue;
+   const send=morningReportAmount(row[map.lastDayB2bs]),receive=morningReportAmount(row[map.lastDayB2br]);
+   if(!Number.isFinite(send)||!Number.isFinite(receive))throw Error('Invalid Last Day B2B for DSO '+d);
+   const key=d+'|'+agent;if(send+receive>=20000&&!qualifying.has(key)){qualifying.add(key);result.b2b20[d]++;}
+  }
+ }
  return result;
 }
 function snapshot(report,map){const out={};for(const row of report.rows){const key=wallet(row[map.dso]);if(!key)continue;const n=morningReportAmount(row[map.mtdTxn]);if(!Number.isFinite(n))throw Error('Invalid MTD TXN for DSO '+key);out[key]=(out[key]||0)+n;}return out;}
@@ -90,7 +102,7 @@ function morningAsOf(reportDate){
 function historyUpdates(reportDate,groups,metrics,correct=false){
  const date=morningAsOf(reportDate),updates={['dms_target_tracking/'+date.slice(0,7)+'/history/'+date]:groups};
  for(const [metric,rows]of Object.entries(metrics))updates['dms_target_tracking/'+date.slice(0,7)+'/metrics/'+metric+'/history/'+date]=rows;
- if(correct){updates['dms_target_tracking/'+reportDate.slice(0,7)+'/history/'+reportDate]=null;for(const metric of ['ci','co','islamic','five'])updates['dms_target_tracking/'+reportDate.slice(0,7)+'/metrics/'+metric+'/history/'+reportDate]=null;}
+ if(correct){updates['dms_target_tracking/'+reportDate.slice(0,7)+'/history/'+reportDate]=null;for(const metric of ['ci','co','islamic','five','b2b20'])updates['dms_target_tracking/'+reportDate.slice(0,7)+'/metrics/'+metric+'/history/'+reportDate]=null;}
  return updates;
 }
 async function correctMorningDate(){
@@ -109,12 +121,12 @@ async function correctMorningDate(){
   if(currentUser===user&&session===appSessionGeneration){invalidateTargetCache();void firebaseRestWrite('dms_live_update_signal',JSON.stringify({type:'target',revision:Date.now()}),'PUT',null,8000).catch(()=>{});alert('Achievement date corrected to '+asOf+'.');if(el('target-month'))el('target-month').value=asOf.slice(0,7);}
  }catch(e){alert(e.message);}finally{busy=false;}
 }
-function summarize(data,month,today,allowPartial=false){const targets=data.targets||{}, keys=Object.keys(targets);const total=keys.reduce((s,k)=>s+targets[k],0);const days=new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).getUTCDate();const points=Object.entries(data.history||{}).sort().filter(([date])=>date.startsWith(month+'-')&&date<=today).flatMap(([date,groups])=>{
+function summarize(data,month,today,allowPartial=false,dailyCount=false){const targets=data.targets||{}, keys=Object.keys(targets);const total=keys.reduce((s,k)=>s+targets[k],0);const days=new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).getUTCDate();const points=Object.entries(data.history||{}).sort().filter(([date])=>date.startsWith(month+'-')&&date<=today).flatMap(([date,groups])=>{
  const reported=keys.filter(key=>Number.isFinite(groups?.[key]));
  if(!reported.length||(!allowPartial&&reported.length<keys.length))return [];
  return [{date,day:+date.slice(-2),amount:reported.reduce((sum,key)=>sum+groups[key],0),reported:reported.length,targeted:keys.length}];
-});const latest=points.at(-1);const left=month===today.slice(0,7)?Math.max(0,days-Number(today.slice(-2))+(latest?.date===today?0:1)):month>today.slice(0,7)?days:0;const trend=latest&&latest.reported===latest.targeted&&latest.day>0&&latest.day<=days?latest.amount/latest.day*days:null;return {total,days,points,latest,left,trend,trendPct:trend!==null&&total?100*trend/total:null,pct:latest&&total?100*latest.amount/total:null,daily:latest&&left?Math.max(0,total-latest.amount)/left:null};}
-function draw(s){const box=el('target-chart');box.replaceChildren();if(!s.latest)return;const ns='http://www.w3.org/2000/svg';const svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 640 200');svg.setAttribute('role','img');svg.setAttribute('aria-label','Monthly cumulative target pace and achievement');const max=Math.max(s.total,...s.points.map(p=>p.amount),1),x=n=>36+n/s.days*574,y=n=>169-n/max*138;function add(tag,attrs,label){const node=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);if(label)node.textContent=label;svg.append(node);return node;}for(let i=0;i<=4;i++){const n=max*i/4;add('line',{x1:36,x2:610,y1:y(n),y2:y(n),stroke:'#e2e8f0'});}add('path',{d:'M '+x(0)+' '+y(0)+' L '+x(s.days)+' '+y(s.total),stroke:'#64748b','stroke-width':2,'stroke-dasharray':'6 5',fill:'none'});add('polyline',{points:s.points.map(p=>x(p.day)+','+y(p.amount)).join(' '),stroke:'#087f70','stroke-width':3,fill:'none'});for(const p of s.points){const dot=add('circle',{cx:x(p.day),cy:y(p.amount),r:4,fill:'#087f70'});const title=document.createElementNS(ns,'title');title.textContent=p.date+': '+money(p.amount);dot.append(title);}for(const day of [1,Math.ceil(s.days/2),s.days])add('text',{x:x(day),y:190,'text-anchor':'middle',fill:'#475569','font-size':13},String(day));box.append(svg);}
+});const latest=points.at(-1);const left=month===today.slice(0,7)?Math.max(0,days-Number(today.slice(-2))+(latest?.date===today?0:1)):month>today.slice(0,7)?days:0;const trend=!dailyCount&&latest&&latest.reported===latest.targeted&&latest.day>0&&latest.day<=days?latest.amount/latest.day*days:null;return {total,days,points,latest,left,trend,dailyCount,trendPct:trend!==null&&total?100*trend/total:null,pct:latest&&total?100*latest.amount/total:null,daily:latest?(dailyCount?Math.max(0,total-latest.amount):left?Math.max(0,total-latest.amount)/left:null):null};}
+function draw(s){const box=el('target-chart');box.replaceChildren();if(!s.latest)return;const ns='http://www.w3.org/2000/svg';const svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 640 200');svg.setAttribute('role','img');svg.setAttribute('aria-label',s.dailyCount?'Daily 20K B2B count and target':'Monthly cumulative target pace and achievement');const max=Math.max(s.total,...s.points.map(p=>p.amount),1),x=n=>36+n/s.days*574,y=n=>169-n/max*138;function add(tag,attrs,label){const node=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);if(label)node.textContent=label;svg.append(node);return node;}for(let i=0;i<=4;i++){const n=max*i/4;add('line',{x1:36,x2:610,y1:y(n),y2:y(n),stroke:'#e2e8f0'});}add('path',{d:'M '+x(0)+' '+y(s.dailyCount?s.total:0)+' L '+x(s.days)+' '+y(s.total),stroke:'#64748b','stroke-width':2,'stroke-dasharray':'6 5',fill:'none'});add('polyline',{points:s.points.map(p=>x(p.day)+','+y(p.amount)).join(' '),stroke:'#087f70','stroke-width':3,fill:'none'});for(const p of s.points){const dot=add('circle',{cx:x(p.day),cy:y(p.amount),r:4,fill:'#087f70'});const title=document.createElementNS(ns,'title');title.textContent=p.date+': '+money(p.amount);dot.append(title);}for(const day of [1,Math.ceil(s.days/2),s.days])add('text',{x:x(day),y:190,'text-anchor':'middle',fill:'#475569','font-size':13},String(day));box.append(svg);}
 function selectScope(data,dss,dso,index){
  const entries=Object.entries(data.targets||{}).filter(([key])=>(!dso||key===dso)&&(!dss||(index.get(dss)||new Set()).has(key)));
  const keys=new Set(entries.map(([key])=>key));
@@ -137,7 +149,7 @@ function paintMetricSummary(data,month,today){
  const index=typeof dssDsoAssignmentIndex==='undefined'?new Map():dssDsoAssignmentIndex;
  for(const row of rows){
   const metric=data?.[row.dataset.metric];
-  const summary=metric?summarize(selectScope(metric,dss,dso,index),month,today,true):null;
+  const summary=metric?summarize(selectScope(metric,dss,dso,index),month,today,true,row.dataset.metric==='b2b20'):null;
   row.cells[1].textContent=summary?.total?money(summary.total):'—';
   const caption=summary?.latest;
   row.cells[2].textContent=caption?money(caption.amount):'—';
@@ -148,7 +160,7 @@ function paintMetricSummary(data,month,today){
  }
 }
 async function load(useCache=false){const month=el('target-month').value;if(!currentUser||!month)return false;const token=++revision,user=currentUser,session=appSessionGeneration,metricSelected=el('target-metric').value,signature=[user,session,month,metricSelected,el('target-filter-dss')?.value||'',el('target-filter-dso')?.value||''].join('|');const retained=lastGood===signature;el('target-status').textContent=retained?'Refreshing summary…':'Loading target summary…';if(!retained){paintMetricSummary();g.DmsExecutive?.clear();el('target-chart').replaceChildren();for(const id of ['goal','actual','pct','daily','trend','trend-pct'])el('target-'+id).textContent='—';}try{const idToken=await firebase.auth().currentUser.getIdToken();if(token!==revision||user!==currentUser||session!==appSessionGeneration)return false;const metric=metricSelected;
-const otherMetrics=el('target-metric-summary')?.rows?['cico','ci','islamic','five'].filter(key=>key!==metric):[];
+const otherMetrics=el('target-metric-summary')?.rows?['cico','ci','islamic','five','b2b20'].filter(key=>key!==metric):[];
 const overview=Promise.allSettled(otherMetrics.map(key=>readTargetMetric(idToken,month,key,useCache,user,session)));
 let data,selectedError;try{for(let attempt=0;attempt<3;attempt++){try{data=await readTargetMetric(idToken,month,metric,useCache,user,session);break;}catch(error){const transient=error.name==='AbortError'||error instanceof TypeError||/failed to fetch|network|timeout/i.test(error.message);if(!transient||attempt===2)throw error;if(token!==revision||currentUser!==user||session!==appSessionGeneration)return false;el('target-status').textContent='Connection interrupted. Retrying '+(attempt+1)+'/2…';await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));if(token!==revision||currentUser!==user||session!==appSessionGeneration)return false;}}if(metric!=='cico'&&data.metric!==metric)throw Error('Selected metric unavailable from the target server.');}catch(error){selectedError=error;data=null;}if(token!==revision||user!==currentUser||session!==appSessionGeneration)return false;const results=await overview;
 if(token!==revision||user!==currentUser||session!==appSessionGeneration)return false;
@@ -159,7 +171,7 @@ results.forEach((result,i)=>{
 });
 const availableTargets=Object.assign({},...Object.values(metrics).map(item=>item.targets));const scoped=adminScope(data||{},availableTargets);
 if(Object.keys(metrics).length)paintMetricSummary(metrics,month,getDhakaToday());
-if(selectedError)throw selectedError;lastGood=[user,session,month,metricSelected,el('target-filter-dss')?.value||'',el('target-filter-dso')?.value||''].join('|');const s=summarize(scoped,month,getDhakaToday(),true);el('target-goal').textContent=s.total?money(s.total):'—';el('target-actual').textContent=s.latest?money(s.latest.amount):'—';el('target-pct').textContent=s.pct===null?'—':s.pct.toFixed(2)+'%';el('target-daily').textContent=s.daily===null?'—':money(s.daily);el('target-trend').textContent=s.trend===null?'—':money(metric==='five'?Math.round(s.trend):s.trend);el('target-trend-pct').textContent=s.trendPct===null?'—':s.trendPct.toFixed(2)+'%';el('target-status').textContent=!s.total?'No target assigned for this month.':!s.latest?'No Morning Report achievement for the selected month. Morning Reports count through the previous day.':('Achievement through: '+s.latest.date+(s.latest.reported<s.latest.targeted?' · Partial: '+s.latest.reported+'/'+s.latest.targeted+' DSOs':'')+' · '+s.left+' calendar days remaining');draw(s);g.DmsExecutive?.render(s,scoped,metric);return true;
+if(selectedError)throw selectedError;lastGood=[user,session,month,metricSelected,el('target-filter-dss')?.value||'',el('target-filter-dso')?.value||''].join('|');const s=summarize(scoped,month,getDhakaToday(),true,metric==='b2b20');const daily=s.dailyCount;for(const [id,label] of Object.entries({'target-goal-label':daily?'Daily Target':'Monthly Target','target-actual-label':daily?'Last Day Achievement':'MTD Achievement','target-actual-help':daily?'Qualifying active Uddoktas':'Reported cumulative total','target-daily-label':daily?'Last Day Gap':'Daily Requirement','target-goal-help':daily?'For selected month':'Selected month','target-pct-help':daily?'Of daily target':'Of monthly target','target-chart-help':daily?'Daily qualifying Uddokta count':'Cumulative progress throughout the month','target-coverage-label':daily?'Daily target coverage':'Monthly target coverage','target-movement-help':daily?'Change in count between reports':'Change between successive cumulative reports'})){const n=el(id);if(n)n.textContent=label;}for(const id of ['target-trend','target-trend-pct']){const n=el(id);if(n?.parentElement)n.parentElement.hidden=daily;}el('target-goal').textContent=s.total?money(s.total):'—';el('target-actual').textContent=s.latest?money(s.latest.amount):'—';el('target-pct').textContent=s.pct===null?'—':s.pct.toFixed(2)+'%';el('target-daily').textContent=s.daily===null?'—':money(s.daily);el('target-trend').textContent=s.trend===null?'—':money(['five','b2b20'].includes(metric)?Math.round(s.trend):s.trend);el('target-trend-pct').textContent=s.trendPct===null?'—':s.trendPct.toFixed(2)+'%';el('target-status').textContent=!s.total?'No target assigned for this month.':!s.latest?'No Morning Report achievement for the selected month. Morning Reports count through the previous day.':((s.dailyCount?'Last Day achievement: ':'Achievement through: ')+s.latest.date+(s.latest.reported<s.latest.targeted?' · Partial: '+s.latest.reported+'/'+s.latest.targeted+' DSOs':'')+(s.dailyCount?'':' · '+s.left+' calendar days remaining'));draw(s);g.DmsExecutive?.render(s,scoped,metric);return true;
 }catch(e){if(token===revision&&user===currentUser&&session===appSessionGeneration){const network=e.name==='AbortError'||e instanceof TypeError||/failed to fetch|network|timeout/i.test(e.message);el('target-status').textContent=(retained?'Showing previous data; refresh failed. ':'')+(network?'Target server-এর সংযোগ পাওয়া যায়নি। কিছুক্ষণ পরে Retry চাপুন। সমস্যা চলতে থাকলে Login Worker / Cloudflare connection পরীক্ষা করতে হবে.':'Target summary unavailable: '+e.message);}return false;}}
 async function privateStore(){
  // Read access is not a capability probe: current Rules allow Admin reads.
@@ -211,12 +223,12 @@ async function upload(){
   await ensureXlsxSdk();
   if(!current()||input.files[0]!==file)return;
   const wb=XLSX.read(result.bytes,{type:'array'});
-  const {targets,metrics}=importWorkbook(wb.SheetNames.map(name=>({rows:XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:'',blankrows:true,raw:false})})));
+  const {targets,metrics}=importWorkbook(wb.SheetNames.map(name=>({rows:XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:'',blankrows:true,raw:true})})));
   if(!confirm('Save '+Object.keys(targets).length+' DSO targets for '+month+'? This replaces targets for this month only.'))return;
   if(!await privateStore())throw Error('Sign in again as Admin before uploading targets.');
   if(!current()||input.files[0]!==file)return;
   const updates={targets};
-  for(const metric of ['ci','co','islamic','five'])updates['metrics/'+metric+'/targets']=metrics[metric]||null;
+  for(const metric of ['ci','co','islamic','five','b2b20'])updates['metrics/'+metric+'/targets']=metrics[metric]||null;
   status.textContent='Monthly targets সেভ হচ্ছে…';
   await firebaseRestWrite('dms_target_tracking/'+month,JSON.stringify(updates),'PATCH');
   invalidateTargetCache();

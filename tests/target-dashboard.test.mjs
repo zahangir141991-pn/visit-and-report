@@ -61,3 +61,37 @@ test('Admin DSS/DSO selection filters target, trend history and totals consisten
  assert.deepEqual(DmsTargets.selectScope(data,'DSS A','802',index).targets,{});
  assert.deepEqual(DmsTargets.selectScope(data,'','802',index).targets,{802:2000});
 });
+
+test('January 2027 target imports 47 DSOs including 847 and 5 Lac with restricted DSO access',async()=>{
+ const rows=[['DSO','CICO','Cash In','Islamic CICO','5 Lac','20K B2B'],...Array.from({length:47},(_,i)=>['01332517'+(801+i),1000.25,500,100,10,5])];
+ const data=DmsTargets.importWorkbook([{rows}]);
+ assert.equal(Object.keys(data.targets).length,47);
+ assert.equal(data.targets['847'],1000.25);
+ assert.equal(data.metrics.five['847'],10);
+ assert.equal(data.metrics.islamic['847'],100);
+ assert.throws(()=>DmsTargets.parse([['DSO','CICO'],[848,1000]]),/Invalid/);
+ const assignments={a:{dso:'847',dss:'SOHAG'},b:{dso:'801',dss:'RUBEL'}};
+ assert.equal(scopedTargets('admin',data,assignments).targets['847'],1000.25);
+ assert.deepEqual(scopedTargets('sohag',data,assignments).targets,{847:1000.25});
+ assert.equal(scopedTargets('rubel',data,assignments).targets['847'],undefined);
+ assert.equal(scopedTargets('01332517801',data,assignments).targets['847'],undefined);
+ const {approvedUser}=await import('../server/dms-login-worker.mjs');
+ assert.equal(approvedUser('01332517847'),true);
+ assert.equal(approvedUser('01332517848'),false);
+ assert.equal(data.metrics.b2b20['847'],5);
+ assert.deepEqual(scopedTargets('01332517847',data,assignments).targets,{847:1000.25});
+});
+
+test('20K B2B is Last Day unique active Uddokta count and includes the exact threshold',()=>{
+ const rows=[['847','a','ACTIVE',10000,10000],['847','a','ACTIVE',10000,10000],['847','b','ACTIVE',19999,0,90000,90000],['847','c','INACTIVE',30000,0],['801','d','ACTIVE',0,20001]];
+ const map={dso:0,agent:1,status:2,lastDayB2bs:3,lastDayB2br:4,mtdB2bs:5,mtdB2br:6};
+ assert.deepEqual(DmsTargets.achievementMetrics({rows},map).b2b20,{847:1,801:1});
+ assert.equal(DmsTargets.achievementMetrics({rows},{...map,lastDayB2br:-1}).b2b20,undefined);
+ assert.equal(DmsTargets.historyUpdates('2027-01-02',{}, {b2b20:{847:1}},true)['dms_target_tracking/2027-01/metrics/b2b20/history/2027-01-01']['847'],1);
+ assert.throws(()=>DmsTargets.importWorkbook([{rows:[['DSO','CICO','20K B2B'],[847,1000,2.5]]}]),/Invalid/);
+});
+
+test('20K daily count uses latest date, a daily gap and no monthly projection',()=>{
+ const s=summarize({targets:{847:10},history:{'2027-01-01':{847:7},'2027-01-02':{847:3}}},'2027-01','2027-01-03',false,true);
+ assert.equal(s.latest.amount,3);assert.equal(s.pct,30);assert.equal(s.daily,7);assert.equal(s.trend,null);assert.equal(s.trendPct,null);
+});

@@ -36,10 +36,10 @@ const errors={SERVICE_ACCOUNT_INVALID_JSON:'Cloudflare Secret-এ সম্প�
 export function normalizeUser(value){
  const id=String(value||'').trim().toLowerCase();
  const numeric=Number(id);
- if(/^\d{3}$/.test(id)&&numeric>=801&&numeric<=846)return '01332517'+id;
+ if(/^\d{3}$/.test(id)&&numeric>=801&&numeric<=847)return '01332517'+id;
  return id;
 }
-export function approvedUser(id){return ['admin','zahangir','alamin','sohag','imran','rubel','shofiq'].includes(id)||/^013325178(?:0[1-9]|[1-3]\d|4[0-6])$/.test(id)}
+export function approvedUser(id){return ['admin','zahangir','alamin','sohag','imran','rubel','shofiq'].includes(id)||/^013325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(id)}
 export async function passwordMatches(account,id,password){
  if(!account||account.enabled===false||account.disabled===true)return false;
  if(account.passwordAlgorithm==='pbkdf2-sha256'){
@@ -91,10 +91,10 @@ async function issueToken(env,id,account,attendanceOnly){
 }
 // Read-only monthly access: verify Firebase session before selecting server-owned scope.
 const performanceDssUsers={sohag:'MOHOSIN HOSSAIN SOHAG',alamin:'MD. ALAMIN',imran:'MD. IMRAN HOSSAIN',rubel:'RUBEL',shofiq:'MD. SHOFIQ'};
-export function performanceWallet(value){const n=String(value||'').replace(/\D/g,'');if(/^8(?:0[1-9]|[1-3]\d|4[0-6])$/.test(n))return n;if(/^0?13325178(?:0[1-9]|[1-3]\d|4[0-6])$/.test(n))return String(800+Number(n.slice(-2)));return '';}
+export function performanceWallet(value){const n=String(value||'').replace(/\D/g,'');if(/^8(?:0[1-9]|[1-3]\d|4[0-7])$/.test(n))return n;if(/^0?13325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(n))return String(800+Number(n.slice(-2)));return '';}
 function performanceDss(value){const n=String(value||'').trim().toUpperCase().replace(/\s+/g,' ');return ({SOHAG:performanceDssUsers.sohag,ALAMIN:performanceDssUsers.alamin,IMRAN:performanceDssUsers.imran,RUBEL:performanceDssUsers.rubel,SHOFIQ:performanceDssUsers.shofiq})[n]||n;}
 export function scopedPerformance(id,reports,master){
- const all=['admin','zahangir'].includes(id),own=/^013325178(?:0[1-9]|[1-3]\d|4[0-6])$/.test(id)?performanceWallet(id):'',dss=performanceDssUsers[id];
+ const all=['admin','zahangir'].includes(id),own=/^013325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(id)?performanceWallet(id):'',dss=performanceDssUsers[id];
  if(!all&&!own&&!dss)throw Object.assign(Error('Report permission required'),{status:403});
  const sets=new Map();for(const row of Object.values(master||{})){const wallet=performanceWallet(row?.dsoWallet),name=performanceDss(row?.dssName);if(!wallet||!name)continue;if(!sets.has(wallet))sets.set(wallet,new Set());sets.get(wallet).add(name);}
  const names=Object.fromEntries([...sets].map(([wallet,names])=>[wallet,names.size===1?[...names][0]:'Multiple DSS — check Uddokta Information']));
@@ -111,21 +111,23 @@ async function performanceSession(env,input){
  if(!user||user.disabled===true||!approvedUser(id)||claims.aud!=='visit-report-ea224'||claims.iss!=='https://securetoken.google.com/visit-report-ea224'||claims.sub!=='dms_'+id||user.localId!==claims.sub||claims.dmsAuthenticated!==true||claims.dmsPasswordChangeRequired!==false||claims.exp<=Date.now()/1000)throw Object.assign(Error('Report permission required'),{status:403});
  const account=await readAccount(env,id);if(!account||account.enabled===false||account.disabled===true||account.forceChange===true||Number(claims.dmsCredentialVersion||0)!==Number(account.updatedAt||0))throw Object.assign(Error('Sign in again'),{status:403});return id;
 }
-async function performanceReport(env,input){const id=await performanceSession(env,input);if(!['admin','zahangir',...Object.keys(performanceDssUsers)].includes(id)&&!/^013325178(?:0[1-9]|[1-3]\d|4[0-6])$/.test(id))throw Object.assign(Error('Report permission required'),{status:403});const [r,m]=await Promise.all([firebase(env,'monthly_performance'),firebase(env,'uddokta_master')]);if(!r.ok||!m.ok)throw Error('FIREBASE_ACCESS_DENIED');return scopedPerformance(id,await r.json(),await m.json());}
+async function performanceReport(env,input){const id=await performanceSession(env,input);if(!['admin','zahangir',...Object.keys(performanceDssUsers)].includes(id)&&!/^013325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(id))throw Object.assign(Error('Report permission required'),{status:403});const [r,m]=await Promise.all([firebase(env,'monthly_performance'),firebase(env,'uddokta_master')]);if(!r.ok||!m.ok)throw Error('FIREBASE_ACCESS_DENIED');return scopedPerformance(id,await r.json(),await m.json());}
+// Keep target wallet validation exact; login still requires an enabled credential record.
+function targetWallet(value){const n=String(value??'').trim();return /^(?:0?1332517)?8(?:0[1-9]|[1-3]\d|4[0-7])$/.test(n)?n.slice(-3):'';}
 export function scopedTargets(id,data,assignments,master){
  const all=['admin','zahangir'].includes(id), own=performanceWallet(id), dss=performanceDssUsers[id];
- const names=new Map();for(const row of Object.values(assignments||{})){const dso=performanceWallet(row?.dso),name=performanceDss(row?.dss);if(!dso||!name)continue;if(!names.has(dso))names.set(dso,new Set());names.get(dso).add(name);}
+ const names=new Map();for(const row of Object.values(assignments||{})){const dso=targetWallet(row?.dso),name=performanceDss(row?.dss);if(!dso||!name)continue;if(!names.has(dso))names.set(dso,new Set());names.get(dso).add(name);}
  const allowed=new Set(names.size?[...names].filter(([,v])=>v.size===1&&v.has(dss)).map(([k])=>k):scopedPerformance(id,{},master).allowedDsos);
- const filter=(obj,positive=false)=>Object.fromEntries(Object.entries(obj||{}).filter(([k,v])=>performanceWallet(k)===k&&(all||own===k||allowed.has(k))&&typeof v==='number'&&Number.isFinite(v)&&(positive?v>0:v>=0)));
+ const filter=(obj,positive=false)=>Object.fromEntries(Object.entries(obj||{}).filter(([k,v])=>targetWallet(k)===k&&(all||own===k||allowed.has(k))&&typeof v==='number'&&Number.isFinite(v)&&(positive?v>0:v>=0)));
  return {targets:filter(data?.targets,true),history:Object.fromEntries(Object.entries(data?.history||{}).filter(([date])=>/^\d{4}-\d{2}-\d{2}$/.test(date)).map(([date,rows])=>[date,filter(rows)]))};
 }
 async function targetReport(env,input){
  const id=await performanceSession(env,input),month=input.month;
  if(typeof month!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw Object.assign(Error('Select a valid month'),{status:400});
  const read=async path=>{const r=await firebase(env,path);if(!r.ok)throw Error('FIREBASE_ACCESS_DENIED');return r.json();};
- const metric=input.metric||'cico';if(!['cico','ci','co','islamic','five'].includes(metric))throw Object.assign(Error('Invalid target metric'),{status:400});
+ const metric=input.metric||'cico';if(!['cico','ci','co','islamic','five','b2b20'].includes(metric))throw Object.assign(Error('Invalid target metric'),{status:400});
  const [data,assignments]=await Promise.all([read('dms_target_tracking/'+month+(metric==='cico'?'':'/metrics/'+metric)),performanceDssUsers[id]?read('dss_dso_assignments_common'):null]);
- const master=performanceDssUsers[id]&&!Object.values(assignments||{}).some(row=>performanceWallet(row?.dso)&&performanceDss(row?.dss))?await read('uddokta_master'):null;
+ const master=performanceDssUsers[id]&&!Object.values(assignments||{}).some(row=>targetWallet(row?.dso)&&performanceDss(row?.dss))?await read('uddokta_master'):null;
  return {...scopedTargets(id,data,assignments,master),metric};
 }
 async function recordVerifiedLogin(env,id,input,requiresPasswordChange){
