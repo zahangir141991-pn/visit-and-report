@@ -25,7 +25,7 @@ async function request(url,opts={}){const controller=new AbortController(),timer
 async function accessToken(env){const c=serviceAccount(env);if(oauthCache?.expires>Date.now()+60000)return oauthCache.token;const now=Math.floor(Date.now()/1000);const assertion=await signedJwt(env,{iss:c.account.client_email,scope:'https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email',aud:'https://oauth2.googleapis.com/token',iat:now,exp:now+3600});const r=await request('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion})});if(!r.ok)throw Error('GOOGLE_SERVICE_ACCOUNT_AUTH_FAILED');const data=await r.json();if(!data.access_token)throw Error('GOOGLE_SERVICE_ACCOUNT_AUTH_FAILED');oauthCache={token:data.access_token,expires:Date.now()+Number(data.expires_in||3600)*1000};return data.access_token}
 async function firebase(env,path,opts={}){const token=await accessToken(env);return request(databaseUrl(env)+'/'+path+'.json',{...opts,headers:{Authorization:'Bearer '+token,...opts.headers}})}
 async function readAccount(env,user){const r=await firebase(env,'user_auth/'+user);if(!r.ok)throw Error('FIREBASE_ACCESS_DENIED');return r.json()}
-async function rateLimit(env,ip,user,max=10){const hash=b64(await crypto.subtle.digest('SHA-256',encoder.encode(ip+'|'+user)));const path='attendance_server/limits/'+hash;for(let attempt=0;attempt<3;attempt++){const r=await firebase(env,path,{headers:{'X-Firebase-ETag':'true'}});if(!r.ok)throw Error('FIREBASE_ACCESS_DENIED');const old=await r.json();const now=Date.now();const next=!old||now-Number(old.at)>60000?{at:now,count:1}:{at:old.at,count:Number(old.count||0)+1};if(next.count>max)return false;const etag=r.headers.get('etag');if(!etag)throw Error('RATE_LIMIT_UNAVAILABLE');const put=await firebase(env,path,{method:'PUT',headers:{'Content-Type':'application/json','If-Match':etag},body:JSON.stringify(next)});if(put.ok)return true;if(put.status!==412)throw Error('RATE_LIMIT_UNAVAILABLE')}return false}
+async function rateLimit(env,ip,user,max=10,onEligible){const hash=b64(await crypto.subtle.digest('SHA-256',encoder.encode(ip+'|'+user)));const path='attendance_server/limits/'+hash;for(let attempt=0;attempt<3;attempt++){const r=await firebase(env,path,{headers:{'X-Firebase-ETag':'true'}});if(!r.ok)throw Error('FIREBASE_ACCESS_DENIED');const old=await r.json();const now=Date.now();const next=!old||now-Number(old.at)>60000?{at:now,count:1}:{at:old.at,count:Number(old.count||0)+1};if(next.count>max)return false;const etag=r.headers.get('etag');if(!etag)throw Error('RATE_LIMIT_UNAVAILABLE');onEligible?.(user,attempt);const put=await firebase(env,path,{method:'PUT',headers:{'Content-Type':'application/json','If-Match':etag},body:JSON.stringify(next)});if(put.ok)return true;if(put.status!==412)throw Error('RATE_LIMIT_UNAVAILABLE')}return false}
 async function digest(v){return new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(v)))}
 function equalHash(bytes,hex){if(typeof hex!=='string'||hex.length!==bytes.length*2||!/^[a-f0-9]+$/.test(hex))return false;let difference=0;for(let i=0;i<bytes.length;i++)difference|=bytes[i]^parseInt(hex.slice(i*2,i*2+2),16);return difference===0}
 function json(v,status=200,origin=''){return Response.json(v,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...(origin?{'Access-Control-Allow-Origin':origin,Vary:'Origin'}:{})}})}
@@ -164,8 +164,20 @@ export default {async fetch(req,env){
    return json({error:'Invalid User ID or Password'},401,origin);
   // Cross-account attempts from the same IP share a separate budget.
   const ip=req.headers.get('CF-Connecting-IP')||'unknown';
-  if(!await rateLimit(env,ip,'all-login',100)||!await rateLimit(env,ip,id))return json({error:'Too many attempts. Please wait one minute.'},429,origin);
-  const account=await readAccount(env,id);
+  await accessToken(env);
+  // Only a normal login can overlap the account read with the two guarded writes.
+  // Both budgets must pass their read checks, and both ETag writes must succeed before password verification.
+  const eligible=new Set();let accountRead=null,limitRetried=false;
+  const onEligible=u.pathname==='/login'?(key,attempt)=>{
+   if(attempt>0)limitRetried=true;
+   eligible.add(key);
+   if(eligible.size===2&&!accountRead&&!limitRetried)accountRead=readAccount(env,id).then(value=>({value}),error=>({error}));
+  }:undefined;
+  const loginLimits=await Promise.all([rateLimit(env,ip,'all-login',100,onEligible),rateLimit(env,ip,id,10,onEligible)]);
+  if(!loginLimits.every(Boolean)){if(accountRead)await accountRead;return json({error:'Too many attempts. Please wait one minute.'},429,origin);}
+  const earlyAccount=accountRead?await accountRead:null;
+  if(earlyAccount?.error&&!limitRetried)throw earlyAccount.error;
+  const account=earlyAccount&&!limitRetried?earlyAccount.value:await readAccount(env,id);
   if(!await passwordMatches(account,id,password)||(attendanceOnly&&account.forceChange===true))return json({error:'Invalid User ID or Password'},401,origin);
   if(u.pathname==='/admin/password'){
    if(id!=='admin'||account.forceChange===true||isWeakDmsPassword(password))return json({error:'Admin permission required'},403,origin);
