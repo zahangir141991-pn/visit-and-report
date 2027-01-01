@@ -61,3 +61,20 @@ test('Admin DSS/DSO selection filters target, trend history and totals consisten
  assert.deepEqual(DmsTargets.selectScope(data,'DSS A','802',index).targets,{});
  assert.deepEqual(DmsTargets.selectScope(data,'','802',index).targets,{802:2000});
 });
+
+test('January 2027 target imports 47 DSOs including 847 and 5 Lac without broadening login access',async()=>{
+ const rows=[['DSO','CICO','Cash In','Islamic CICO','5 Lac','20K B2B'],...Array.from({length:47},(_,i)=>['01332517'+(801+i),1000.25,500,100,10,5])];
+ const data=DmsTargets.importWorkbook([{rows}]);
+ assert.equal(Object.keys(data.targets).length,47);
+ assert.equal(data.targets['847'],1000.25);
+ assert.equal(data.metrics.five['847'],10);
+ assert.equal(data.metrics.islamic['847'],100);
+ assert.throws(()=>DmsTargets.parse([['DSO','CICO'],[848,1000]]),/Invalid/);
+ const assignments={a:{dso:'847',dss:'SOHAG'},b:{dso:'801',dss:'RUBEL'}};
+ assert.equal(scopedTargets('admin',data,assignments).targets['847'],1000.25);
+ assert.deepEqual(scopedTargets('sohag',data,assignments).targets,{847:1000.25});
+ assert.equal(scopedTargets('rubel',data,assignments).targets['847'],undefined);
+ assert.equal(scopedTargets('01332517801',data,assignments).targets['847'],undefined);
+ const {approvedUser}=await import('../server/dms-login-worker.mjs');
+ assert.equal(approvedUser('01332517847'),false);
+});
