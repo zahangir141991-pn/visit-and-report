@@ -534,7 +534,13 @@
         // Start downloading the integrity-checked DB library during verification.
         // No database instance, reads or listeners until authenticated startup.
         function prepareDmsDatabaseLibrary() {
-            if (window.firebase?.database || navigator.connection?.saveData) return;
+            const connection=navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            // Prioritize credential verification and token exchange over the optional DB download on slow mobile links.
+            // Authenticated startup still loads the same integrity-checked library and listeners normally.
+            const constrained=connection && (connection.saveData || ['slow-2g','2g','3g'].includes(connection.effectiveType) ||
+                (Number.isFinite(connection.downlink) && connection.downlink < 1.5) ||
+                (Number.isFinite(connection.rtt) && connection.rtt >= 300));
+            if (window.firebase?.database || constrained) return;
             ensureFirebaseSdk({authOnly:true}).then(() => {
                 if (!firebase.database && (loginInProgress || currentUser))
                     return loadRuntimeScript('firebase-database', firebaseSdkBase+'firebase-database-compat.js');
