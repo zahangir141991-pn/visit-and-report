@@ -19,9 +19,9 @@ function readTargetMetric(idToken,month,metric,useCache,user,session){
  return entry.promise;
 }
 function loadCached(){return load(true);}
-function wallet(v){const s=String(v??'').trim();return /^(?:0?1332517)?8(?:0[1-9]|[1-3]\d|4[0-6])$/.test(s)?s.slice(-3):'';}
+function wallet(v){const s=String(v??'').trim();return /^(?:0?1332517)?8(?:0[1-9]|[1-3]\d|4[0-7])$/.test(s)?s.slice(-3):'';}
 function amount(v){const s=String(v??'').trim().replace(/[,৳\s]/g,'');return /^\d+(?:\.\d+)?$/.test(s)?Number(s):NaN;}
-const header=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[^a-z\u0980-\u09ff]/g,'');
+const header=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[^a-z0-9\u0980-\u09ff]/g,'');
 const dsoHeaders=new Set(['dso','dsowallet','dsoid','dsonumber','dsono','dsowalletnumber','dsowalletno','ডিএসও','ডিএসওনম্বর']);
 const targetHeaders=new Set(['target','monthlytarget','txntarget','monthlytxntarget','targetamount','monthlytargetamount','transactiontarget','monthlytransactiontarget','targetbdt','monthlytargetbdt','টার্গেট','মাসিকটার্গেট','লক্ষ্যমাত্রা','মাসিকলক্ষ্যমাত্রা']);
 const phaseHeader=v=>{const raw=String(v??'').normalize('NFKC');if(/%|percent/i.test(raw))return '';const h=raw.toLowerCase().replace(/[^a-z0-9]/g,'');return /^(?:monthly)?(?:txn|transaction)?(?:target(?:amount)?(?:for)?)?(?:phase|part)0*([1-9][0-9]*)(?:target(?:amount)?|amount|bdt)?$/.exec(h)?.[1]||'';};
@@ -41,7 +41,7 @@ function parse(rows){
  });if(!Object.keys(out).length||Object.values(out).some(v=>!Number.isFinite(v)||v<=0))throw Error('প্রতি DSO-এর মোট Target শূন্যের বেশি হতে হবে।');return out;
 }
 function parseSheets(sheets){const candidates=sheets.filter(sheet=>columns(sheet.rows));if(!candidates.length)return parse([]);if(candidates.length>1)throw Error('একাধিক শিটে DSO ও Target আছে। আপলোডের জন্য শুধু একটি Target শিট রাখুন।');return parse(candidates[0].rows);}
-const workbookMetrics={ci:['dsowisecitarget','cashin'],co:['dsowisecotarget','cashout'],islamic:['nagadislamiccicotarget','islamiccico'],five:['lactarget','lacuddoktacount']};
+const workbookMetrics={ci:['dsowisecitarget','cashin'],co:['dsowisecotarget','cashout'],islamic:['nagadislamiccicotarget','islamiccico'],five:['lactarget','lacuddoktacount','5lac','5lactarget','5lacuddoktacount']};
 function importWorkbook(sheets){
  const targets=parseSheets(sheets);
  const sheet=sheets.find(sheet=>columns(sheet.rows)),c=columns(sheet.rows),headers=sheet.rows[c.index].map(header),metrics={};
@@ -211,7 +211,7 @@ async function upload(){
   await ensureXlsxSdk();
   if(!current()||input.files[0]!==file)return;
   const wb=XLSX.read(result.bytes,{type:'array'});
-  const {targets,metrics}=importWorkbook(wb.SheetNames.map(name=>({rows:XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:'',blankrows:true,raw:false})})));
+  const {targets,metrics}=importWorkbook(wb.SheetNames.map(name=>({rows:XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:'',blankrows:true,raw:true})})));
   if(!confirm('Save '+Object.keys(targets).length+' DSO targets for '+month+'? This replaces targets for this month only.'))return;
   if(!await privateStore())throw Error('Sign in again as Admin before uploading targets.');
   if(!current()||input.files[0]!==file)return;
