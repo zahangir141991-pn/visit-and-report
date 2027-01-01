@@ -82,11 +82,16 @@ test('January 2027 target imports 47 DSOs including 847 and 5 Lac with restricte
  assert.deepEqual(scopedTargets('01332517847',data,assignments).targets,{847:1000.25});
 });
 
-test('20K B2B is unique active Uddokta count and includes the exact threshold',()=>{
- const rows=[['847','a','ACTIVE',10000,10000],['847','a','ACTIVE',10000,10000],['847','b','ACTIVE',19999,0],['847','c','INACTIVE',30000,0],['801','d','ACTIVE',0,20001]];
- const map={dso:0,agent:1,status:2,mtdB2bs:3,mtdB2br:4};
+test('20K B2B is Last Day unique active Uddokta count and includes the exact threshold',()=>{
+ const rows=[['847','a','ACTIVE',10000,10000],['847','a','ACTIVE',10000,10000],['847','b','ACTIVE',19999,0,90000,90000],['847','c','INACTIVE',30000,0],['801','d','ACTIVE',0,20001]];
+ const map={dso:0,agent:1,status:2,lastDayB2bs:3,lastDayB2br:4,mtdB2bs:5,mtdB2br:6};
  assert.deepEqual(DmsTargets.achievementMetrics({rows},map).b2b20,{847:1,801:1});
- assert.equal(DmsTargets.achievementMetrics({rows},{...map,mtdB2br:-1}).b2b20,undefined);
+ assert.equal(DmsTargets.achievementMetrics({rows},{...map,lastDayB2br:-1}).b2b20,undefined);
  assert.equal(DmsTargets.historyUpdates('2027-01-02',{}, {b2b20:{847:1}},true)['dms_target_tracking/2027-01/metrics/b2b20/history/2027-01-01']['847'],1);
  assert.throws(()=>DmsTargets.importWorkbook([{rows:[['DSO','CICO','20K B2B'],[847,1000,2.5]]}]),/Invalid/);
+});
+
+test('20K daily count uses latest date, a daily gap and no monthly projection',()=>{
+ const s=summarize({targets:{847:10},history:{'2027-01-01':{847:7},'2027-01-02':{847:3}}},'2027-01','2027-01-03',false,true);
+ assert.equal(s.latest.amount,3);assert.equal(s.pct,30);assert.equal(s.daily,7);assert.equal(s.trend,null);assert.equal(s.trendPct,null);
 });

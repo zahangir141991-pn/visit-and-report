@@ -1259,7 +1259,7 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
                 <section class="executive-board target-card" aria-labelledby="target-title">
                     <aside class="executive-filters"><div class="executive-filter-title">Refine overview <span>☷</span></div>
                         <label>Reporting month<input type="month" id="target-month" onchange="DmsTargets.loadCached()"></label>
-                        <label>Performance metric<select id="target-metric" onchange="DmsTargets.loadCached()"><option value="cico">CICO (BDT)</option><option value="ci">Cash In (BDT)</option><option value="co">Cash Out (BDT)</option><option value="islamic">Islamic CICO (BDT)</option><option value="five">5 Lac Uddokta Count</option><option value="b2b20">20K B2B Uddokta Count</option></select></label>
+                        <label>Performance metric<select id="target-metric" onchange="DmsTargets.loadCached()"><option value="cico">CICO (BDT)</option><option value="ci">Cash In (BDT)</option><option value="co">Cash Out (BDT)</option><option value="islamic">Islamic CICO (BDT)</option><option value="five">5 Lac Uddokta Count</option><option value="b2b20">20K B2B (Last Day Count)</option></select></label>
                         <div id="target-admin-filters" hidden><label id="target-dss-filter-wrap">DSS<select id="target-filter-dss" onchange="document.getElementById('target-filter-dso').value='';DmsTargets.loadCached()"><option value="">All DSS</option></select></label><label>DSO<select id="target-filter-dso" onchange="DmsTargets.loadCached()"><option value="">All DSO</option></select></label></div>
                         <button type="button" class="btn executive-refresh" onclick="DmsTargets.load()">↻ Refresh overview</button>
                         <p class="executive-filter-note">Achievement comes from uploaded Morning Reports. Filters apply to every chart.</p>
@@ -1268,19 +1268,19 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
                         <h3 class="sr-only" id="target-title">Target vs Achievement</h3>
 
                         <div class="target-kpis executive-kpis">
-                            <div><span>Monthly Target</span><strong id="target-goal">—</strong><small>Selected month</small></div>
-                            <div><span>MTD Achievement</span><strong id="target-actual">—</strong><small>Reported cumulative total</small></div>
-                            <div><span>Achievement</span><strong id="target-pct">—</strong><small>Of monthly target</small></div>
-                            <div><span>Daily Requirement</span><strong id="target-daily">—</strong><small>To reach the target</small></div>
+                            <div><span id="target-goal-label">Monthly Target</span><strong id="target-goal">—</strong><small id="target-goal-help">Selected month</small></div>
+                            <div><span id="target-actual-label">MTD Achievement</span><strong id="target-actual">—</strong><small id="target-actual-help">Reported cumulative total</small></div>
+                            <div><span>Achievement</span><strong id="target-pct">—</strong><small id="target-pct-help">Of monthly target</small></div>
+                            <div><span id="target-daily-label">Daily Requirement</span><strong id="target-daily">—</strong><small>To reach the target</small></div>
                             <div><span>Month-end Projection</span><strong id="target-trend">—</strong><small>At the current pace</small></div>
                             <div><span>Projected Achievement</span><strong id="target-trend-pct">—</strong><small>Of monthly target</small></div>
                         </div>
                         <p id="target-status" class="executive-status" role="status" aria-live="polite"></p>
                         <div class="executive-charts">
-                            <article class="executive-panel"><h3>Achievement & target pace</h3><p>Cumulative progress throughout the month</p><div class="target-legend"><span>● Achievement</span><span>┄ Target pace</span></div><div id="target-chart" class="executive-plot"><p class="executive-empty">Select a month to load progress.</p></div></article>
+                            <article class="executive-panel"><h3>Achievement & target pace</h3><p id="target-chart-help">Cumulative progress throughout the month</p><div class="target-legend"><span>● Achievement</span><span>┄ Target pace</span></div><div id="target-chart" class="executive-plot"><p class="executive-empty">Select a month to load progress.</p></div></article>
                             <article class="executive-panel"><h3>DSO performance</h3><p>Highest achievement rates in the selected scope</p><div id="executive-dso-chart" class="executive-rankings"><p class="executive-empty">Waiting for report data.</p></div></article>
-                            <article class="executive-panel"><h3>Monthly target coverage</h3><p>Achieved amount and remaining target</p><div id="executive-coverage" class="executive-coverage"><p class="executive-empty">Waiting for report data.</p></div></article>
-                            <article class="executive-panel"><h3>Reported achievement movement</h3><p>Change between successive cumulative reports</p><div id="executive-movement" class="executive-plot"><p class="executive-empty">Waiting for report history.</p></div></article>
+                            <article class="executive-panel"><h3 id="target-coverage-label">Monthly target coverage</h3><p>Achieved amount and remaining target</p><div id="executive-coverage" class="executive-coverage"><p class="executive-empty">Waiting for report data.</p></div></article>
+                            <article class="executive-panel"><h3>Reported achievement movement</h3><p id="target-movement-help">Change between successive cumulative reports</p><div id="executive-movement" class="executive-plot"><p class="executive-empty">Waiting for report history.</p></div></article>
                         </div>
                     </div>
                 </section>

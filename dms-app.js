@@ -4757,18 +4757,19 @@ async function addDso847Assignment(){
         const result=await db.ref('dss_dso_assignments_common').transaction(data=>{
             if(currentUser!=='admin'||session!==appSessionGeneration||mustChangeDefaultPassword)return;
             const rows=Object.entries(data||{}),matches=rows.filter(([,r])=>normalizeScopeWallet(r?.dso)==='847');
-            conflict=matches.some(([,r])=>resolveDssName(r?.dss)!==resolveDssName('MD. ALAMIN'));
-            if(conflict||matches.length)return;
+            conflict=matches.length>1||matches.some(([,r])=>resolveDssName(r?.dss)!==resolveDssName('MD. ALAMIN')||(r?.dsoName&&r.dsoName!=='S.M. RAKIB AL HASAN'));
+            if(conflict)return;
+            if(matches.length){const [key,row]=matches[0];if(row.dsoName)return;return {...data,[key]:{...row,dsoName:'S.M. RAKIB AL HASAN'}};}
             if(Object.hasOwn(data||{},'dso_847')){conflict=true;return;}
-            return {...(data||{}),dso_847:{dso:'847',dss:'MD. ALAMIN'}};
+            return {...(data||{}),dso_847:{dso:'847',dss:'MD. ALAMIN',dsoName:'S.M. RAKIB AL HASAN'}};
         });
         if(currentUser!=='admin'||session!==appSessionGeneration)return;
         if(conflict)throw Error('DSO 847 already has a different assignment. Review existing mapping first.');
         const saved=result.snapshot.val();
-        if(!Object.values(saved||{}).some(r=>normalizeScopeWallet(r?.dso)==='847'&&resolveDssName(r?.dss)===resolveDssName('MD. ALAMIN')))throw Error('Assignment was not saved.');
+        if(!Object.values(saved||{}).some(r=>normalizeScopeWallet(r?.dso)==='847'&&resolveDssName(r?.dss)===resolveDssName('MD. ALAMIN')&&r.dsoName==='S.M. RAKIB AL HASAN'))throw Error('Assignment was not saved.');
         applyCommonDssDsoAssignments(saved);
         if(result.committed)void firebaseRestWrite('dms_live_update_signal',JSON.stringify({type:'assignment',revision:Date.now()}),'PUT',null,8000).catch(()=>{});
-        setMorningStatus(status,'DSO 847 is assigned to Alamin. Existing assignments preserved.','ok');
+        setMorningStatus(status,'DSO 847 — S.M. RAKIB AL HASAN — assigned to Alamin. Existing assignments preserved.','ok');
     }catch(e){if(currentUser==='admin'&&session===appSessionGeneration)setMorningStatus(status,e.message,'error');}
     finally{if(button)button.disabled=false;}
 }
