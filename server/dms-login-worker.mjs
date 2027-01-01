@@ -112,11 +112,13 @@ async function performanceSession(env,input){
  const account=await readAccount(env,id);if(!account||account.enabled===false||account.disabled===true||account.forceChange===true||Number(claims.dmsCredentialVersion||0)!==Number(account.updatedAt||0))throw Object.assign(Error('Sign in again'),{status:403});return id;
 }
 async function performanceReport(env,input){const id=await performanceSession(env,input);if(!['admin','zahangir',...Object.keys(performanceDssUsers)].includes(id)&&!/^013325178(?:0[1-9]|[1-3]\d|4[0-6])$/.test(id))throw Object.assign(Error('Report permission required'),{status:403});const [r,m]=await Promise.all([firebase(env,'monthly_performance'),firebase(env,'uddokta_master')]);if(!r.ok||!m.ok)throw Error('FIREBASE_ACCESS_DENIED');return scopedPerformance(id,await r.json(),await m.json());}
+// Target records can include DSO 847 without changing approved login identities.
+function targetWallet(value){const n=String(value??'').trim();return /^(?:0?1332517)?8(?:0[1-9]|[1-3]\d|4[0-7])$/.test(n)?n.slice(-3):'';}
 export function scopedTargets(id,data,assignments,master){
  const all=['admin','zahangir'].includes(id), own=performanceWallet(id), dss=performanceDssUsers[id];
- const names=new Map();for(const row of Object.values(assignments||{})){const dso=performanceWallet(row?.dso),name=performanceDss(row?.dss);if(!dso||!name)continue;if(!names.has(dso))names.set(dso,new Set());names.get(dso).add(name);}
+ const names=new Map();for(const row of Object.values(assignments||{})){const dso=targetWallet(row?.dso),name=performanceDss(row?.dss);if(!dso||!name)continue;if(!names.has(dso))names.set(dso,new Set());names.get(dso).add(name);}
  const allowed=new Set(names.size?[...names].filter(([,v])=>v.size===1&&v.has(dss)).map(([k])=>k):scopedPerformance(id,{},master).allowedDsos);
- const filter=(obj,positive=false)=>Object.fromEntries(Object.entries(obj||{}).filter(([k,v])=>performanceWallet(k)===k&&(all||own===k||allowed.has(k))&&typeof v==='number'&&Number.isFinite(v)&&(positive?v>0:v>=0)));
+ const filter=(obj,positive=false)=>Object.fromEntries(Object.entries(obj||{}).filter(([k,v])=>targetWallet(k)===k&&(all||own===k||allowed.has(k))&&typeof v==='number'&&Number.isFinite(v)&&(positive?v>0:v>=0)));
  return {targets:filter(data?.targets,true),history:Object.fromEntries(Object.entries(data?.history||{}).filter(([date])=>/^\d{4}-\d{2}-\d{2}$/.test(date)).map(([date,rows])=>[date,filter(rows)]))};
 }
 async function targetReport(env,input){
@@ -125,7 +127,7 @@ async function targetReport(env,input){
  const read=async path=>{const r=await firebase(env,path);if(!r.ok)throw Error('FIREBASE_ACCESS_DENIED');return r.json();};
  const metric=input.metric||'cico';if(!['cico','ci','co','islamic','five'].includes(metric))throw Object.assign(Error('Invalid target metric'),{status:400});
  const [data,assignments]=await Promise.all([read('dms_target_tracking/'+month+(metric==='cico'?'':'/metrics/'+metric)),performanceDssUsers[id]?read('dss_dso_assignments_common'):null]);
- const master=performanceDssUsers[id]&&!Object.values(assignments||{}).some(row=>performanceWallet(row?.dso)&&performanceDss(row?.dss))?await read('uddokta_master'):null;
+ const master=performanceDssUsers[id]&&!Object.values(assignments||{}).some(row=>targetWallet(row?.dso)&&performanceDss(row?.dss))?await read('uddokta_master'):null;
  return {...scopedTargets(id,data,assignments,master),metric};
 }
 async function recordVerifiedLogin(env,id,input,requiresPasswordChange){
