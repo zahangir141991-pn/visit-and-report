@@ -59,3 +59,11 @@ test('partitioned reports read only the verified DSO shard, including empty resu
  assert.equal((await secureData({path:'morning_report_current'},'admin',readPartitioned)).rows.length,2);
  assert.deepEqual(requested,['morning_report_current','morning_report_chunks/upload1/chunk_0']);
 });
+
+test('DSO 847 is restricted to its own wallet, Alamin requires a persisted assignment',()=>{
+ assert.deepEqual(loginClaims('01332517847',{}).dmsWallets,{'847':true});
+ assert.equal(loginClaims('01332517847',{}).attendanceAdmin,false);
+ assert.deepEqual(loginClaims('alamin',{dmsAssignments:{a:{dso:'847',dss:'MD. ALAMIN'}}}).dmsWallets,{'847':true});
+ assert.equal(securityScope('rubel',{a:{dso:'847',dss:'MD. ALAMIN'}}).wallets.has('847'),false);
+ assert.equal(securityScope('alamin',{a:{dso:'847',dss:'MD. ALAMIN'},b:{dso:'847',dss:'RUBEL'}}).wallets.has('847'),false);
+});

@@ -62,7 +62,7 @@ test('Admin DSS/DSO selection filters target, trend history and totals consisten
  assert.deepEqual(DmsTargets.selectScope(data,'','802',index).targets,{802:2000});
 });
 
-test('January 2027 target imports 47 DSOs including 847 and 5 Lac without broadening login access',async()=>{
+test('January 2027 target imports 47 DSOs including 847 and 5 Lac with restricted DSO access',async()=>{
  const rows=[['DSO','CICO','Cash In','Islamic CICO','5 Lac','20K B2B'],...Array.from({length:47},(_,i)=>['01332517'+(801+i),1000.25,500,100,10,5])];
  const data=DmsTargets.importWorkbook([{rows}]);
  assert.equal(Object.keys(data.targets).length,47);
@@ -76,5 +76,17 @@ test('January 2027 target imports 47 DSOs including 847 and 5 Lac without broade
  assert.equal(scopedTargets('rubel',data,assignments).targets['847'],undefined);
  assert.equal(scopedTargets('01332517801',data,assignments).targets['847'],undefined);
  const {approvedUser}=await import('../server/dms-login-worker.mjs');
- assert.equal(approvedUser('01332517847'),false);
+ assert.equal(approvedUser('01332517847'),true);
+ assert.equal(approvedUser('01332517848'),false);
+ assert.equal(data.metrics.b2b20['847'],5);
+ assert.deepEqual(scopedTargets('01332517847',data,assignments).targets,{847:1000.25});
+});
+
+test('20K B2B is unique active Uddokta count and includes the exact threshold',()=>{
+ const rows=[['847','a','ACTIVE',10000,10000],['847','a','ACTIVE',10000,10000],['847','b','ACTIVE',19999,0],['847','c','INACTIVE',30000,0],['801','d','ACTIVE',0,20001]];
+ const map={dso:0,agent:1,status:2,mtdB2bs:3,mtdB2br:4};
+ assert.deepEqual(DmsTargets.achievementMetrics({rows},map).b2b20,{847:1,801:1});
+ assert.equal(DmsTargets.achievementMetrics({rows},{...map,mtdB2br:-1}).b2b20,undefined);
+ assert.equal(DmsTargets.historyUpdates('2027-01-02',{}, {b2b20:{847:1}},true)['dms_target_tracking/2027-01/metrics/b2b20/history/2027-01-01']['847'],1);
+ assert.throws(()=>DmsTargets.importWorkbook([{rows:[['DSO','CICO','20K B2B'],[847,1000,2.5]]}]),/Invalid/);
 });

@@ -257,11 +257,11 @@
         // ----------------------------------------------------
         function normalizeLoginUserId(raw) {
             let u = String(raw || '').trim().toLowerCase();
-            // Canonical DSO user IDs: 01332517801 ... 01332517846.
-            if (/^013325178(?:0[1-9]|[1-3]\d|4[0-6])$/.test(u)) return u;
+            // Canonical DSO user IDs: 01332517801 ... 01332517847.
+            if (/^013325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(u)) return u;
             // Backward-compatible input: old 1332517801... and short 801... are converted to the new user ID.
-            if (/^13325178(?:0[1-9]|[1-3]\d|4[0-6])$/.test(u)) return '0' + u;
-            if (/^8(?:0[1-9]|[1-3]\d|4[0-6])$/.test(u)) return '013325178' + String(Number(u) - 800).padStart(2, '0');
+            if (/^13325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(u)) return '0' + u;
+            if (/^8(?:0[1-9]|[1-3]\d|4[0-7])$/.test(u)) return '013325178' + String(Number(u) - 800).padStart(2, '0');
             if (u === 'dm-zahangir') return 'zahangir';
             return u;
         }
@@ -280,18 +280,18 @@
                 };
                 return { role: 'DSS', dssName: map[u] };
             }
-            if (/^013325178(?:0[1-9]|[1-3]\d|4[0-6])$/.test(u)) return { role: 'DSO', dsoWallet: u.slice(1), loginId: u };
+            if (/^013325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(u)) return { role: 'DSO', dsoWallet: u.slice(1), loginId: u };
             return { role: 'Field Staff' };
         }
 
         function normalizeScopeWallet(value) {
-            // Normalize every supported DSO identifier to the same 801-846 key.
+            // Normalize every supported DSO identifier to the same 801-847 key.
             // Master data may contain 801, 01332517801, or 1332517801.
             const digits = String(value || '').replace(/\D/g, '');
             if (!digits) return '';
-            if (/^8(?:0[1-9]|[1-3]\d|4[0-6])$/.test(digits)) return String(Number(digits));
-            if (/^013325178(?:0[1-9]|[1-3]\d|4[0-6])$/.test(digits)) return String(800 + Number(digits.slice(-2)));
-            if (/^13325178(?:0[1-9]|[1-3]\d|4[0-6])$/.test(digits)) return String(800 + Number(digits.slice(-2)));
+            if (/^8(?:0[1-9]|[1-3]\d|4[0-7])$/.test(digits)) return String(Number(digits));
+            if (/^013325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(digits)) return String(800 + Number(digits.slice(-2)));
+            if (/^13325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(digits)) return String(800 + Number(digits.slice(-2)));
             return digits.replace(/^0+/, '');
         }
 
@@ -1175,7 +1175,7 @@
             const user = normalizeLoginUserId(rawUser);
             const pass = passEl ? String(passEl.value || '') : '';
             if(!user||!pass){showLoginAlert('User ID এবং Password দিন।','error');return false;}
-            if(!fixedUserIds.includes(user)&&!/^013325178(?:0[1-9]|[1-3]\d|4[0-6])$/.test(user)){showLoginAlert('অনুমোদিত User ID দিন।','error');return false;}
+            if(!fixedUserIds.includes(user)&&!/^013325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(user)){showLoginAlert('অনুমোদিত User ID দিন।','error');return false;}
             loginInProgress = true;
             dmsLoginTiming=beginDmsLoginTiming('Password');
             if(loginButton){loginButton.disabled=true;if(loginLabel)loginLabel.textContent='Checking...';}
@@ -1601,11 +1601,11 @@ function clearPrivateSessionData(){
             if (!v) return '';
             v = v.replace(/\.0+$/, '');
             const digits = v.replace(/\D/g, '');
-            if (/^8(?:0[1-9]|[1-3]\d|4[0-6])$/.test(digits)) {
+            if (/^8(?:0[1-9]|[1-3]\d|4[0-7])$/.test(digits)) {
                 return '13325178' + String(Number(digits) - 800).padStart(2, '0');
             }
-            if (/^013325178(?:0[1-9]|[1-3]\d|4[0-6])$/.test(digits)) return digits.slice(1);
-            if (/^13325178(?:0[1-9]|[1-3]\d|4[0-6])$/.test(digits)) return digits;
+            if (/^013325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(digits)) return digits.slice(1);
+            if (/^13325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(digits)) return digits;
             return v;
         }
 
@@ -3007,7 +3007,7 @@ function clearPrivateSessionData(){
                     const set=new Set();
                     (uddoktaDB||[]).forEach(x=>{ const w=normalizeScopeWallet(x&&x[0]); if(w) set.add(w); });
                     // Always include all valid DSO keys even if master is still syncing.
-                    for(let n=801;n<=846;n++) set.add(String(n));
+                    for(let n=801;n<=847;n++) set.add(String(n));
                     wallets=Array.from(set);
                 }
                 // Legacy Firebase rows are inconsistent: DSO may be stored as 801,
@@ -3015,7 +3015,7 @@ function clearPrivateSessionData(){
                 const seenJobs=new Set();
                 wallets.forEach(w=>{
                     const short=normalizeScopeWallet(w);
-                    if(!/^8(?:0[1-9]|[1-3]\d|4[0-6])$/.test(short)) return;
+                    if(!/^8(?:0[1-9]|[1-3]\d|4[0-7])$/.test(short)) return;
                     const suffix=String(Number(short)-800).padStart(2,'0');
                     const variants=[short,'13325178'+suffix,'013325178'+suffix];
                     variants.forEach(v=>['dsoWallet','dsoNumber','user'].forEach(child=>{
@@ -3057,7 +3057,7 @@ function clearPrivateSessionData(){
             const lower = rawUser.toLowerCase();
             if (!rawUser || lower==='admin' || lower==='zahangir' || lower==='dm-zahangir' || isDssLoginUser(lower)) return false;
             const userWallet = normalizeScopeWallet(rawUser);
-            if (!/^8(?:0[1-9]|[1-3]\d|4[0-6])$/.test(userWallet)) return false;
+            if (!/^8(?:0[1-9]|[1-3]\d|4[0-7])$/.test(userWallet)) return false;
             const reportWallet = normalizeScopeWallet(r?.dsoWallet || r?.dsoNumber || rawUser);
             return !reportWallet || reportWallet === userWallet;
         }
@@ -3240,12 +3240,12 @@ function deferVisiblePageWork(tab,task){
                 if (selectedDss) {
                     wallets = Array.from(getAssignedDsoWalletsForDss(selectedDss));
                 } else {
-                    for (let i = 801; i <= 846; i++) {
+                    for (let i = 801; i <= 847; i++) {
                         wallets.push('13325178' + String(i - 800).padStart(2, '0'));
                     }
                 }
             } else {
-                for (let i = 801; i <= 846; i++) {
+                for (let i = 801; i <= 847; i++) {
                     wallets.push('13325178' + String(i - 800).padStart(2, '0'));
                 }
             }
@@ -4129,7 +4129,7 @@ async function saveReportInParallelChunks(reportType,payload,targetSnapshot){
         const rowsByDso=new Map();
         for(const row of rows){
             const dso=normalizeScopeWallet(row[dsoColumn]);
-            if(!/^8(?:0[1-9]|[1-3][0-9]|4[0-6])$/.test(dso))continue;
+            if(!/^8(?:0[1-9]|[1-3][0-9]|4[0-7])$/.test(dso))continue;
             if(!rowsByDso.has(dso))rowsByDso.set(dso,[]);
             rowsByDso.get(dso).push(row);
         }
@@ -4747,6 +4747,31 @@ async function previewAssignmentExcel(input){
     setMorningStatus('assignment-upload-status','Reading assignment Excel...');try{await ensureXlsxSdk();}catch(e){setMorningStatus('assignment-upload-status','Excel reader could not load.','error');return;}
     const reader=new FileReader();reader.onload=e=>{try{const wb=XLSX.read(e.target.result,{type:'array',dense:true}),sheet=wb.Sheets[wb.SheetNames[0]],matrix=XLSX.utils.sheet_to_json(sheet,{header:1,defval:'',raw:false,blankrows:false});if(matrix.length<2)throw new Error('No data rows found.');const headers=matrix[0].map(String),dssI=afternoonHeaderIndex(headers,['DSS','DSS Name']),dsoI=afternoonHeaderIndex(headers,['DSO','DSO Number','DSO Wallet']);if(dssI<0||dsoI<0)throw new Error(wb.SheetNames.some(n=>/^uddokta$/i.test(n.trim()))?'This is a monthly performance file. Open Reports > Month wise performance report. DSS will come from updated Uddokta Information.':'Required headers: DSS, DSO');const seen=new Set(),rows=[];matrix.slice(1).forEach(r=>{const dss=String(r[dssI]||'').trim().toUpperCase(),dso=normalizeScopeWallet(r[dsoI]);const key=dss+'|'+dso;if(dss&&dso&&!seen.has(key)){seen.add(key);rows.push({dss,dso});}});if(!rows.length)throw new Error('No valid DSS–DSO assignment found.');pendingAssignmentRows=rows;if(btn)btn.disabled=false;setMorningStatus('assignment-upload-status',`Ready: ${rows.length} unique DSS–DSO assignments.`,'ok');}catch(err){setMorningStatus('assignment-upload-status','Could not read Excel: '+err.message,'error');}};reader.readAsArrayBuffer(file);
 }
+// Add one assignment atomically; never replace or silently transfer an existing DSO.
+async function addDso847Assignment(){
+    const status='assignment-upload-status',button=document.getElementById('btn-add-dso-847');
+    if(currentUser!=='admin'||getRoleInfo().role!=='Admin'||firebase.auth().currentUser?.uid!=='dms_admin'||!db){setMorningStatus(status,'Admin login required.','error');return;}
+    const session=appSessionGeneration;let conflict=false;
+    if(button)button.disabled=true;
+    try{
+        const result=await db.ref('dss_dso_assignments_common').transaction(data=>{
+            if(currentUser!=='admin'||session!==appSessionGeneration||mustChangeDefaultPassword)return;
+            const rows=Object.entries(data||{}),matches=rows.filter(([,r])=>normalizeScopeWallet(r?.dso)==='847');
+            conflict=matches.some(([,r])=>resolveDssName(r?.dss)!==resolveDssName('MD. ALAMIN'));
+            if(conflict||matches.length)return;
+            if(Object.hasOwn(data||{},'dso_847')){conflict=true;return;}
+            return {...(data||{}),dso_847:{dso:'847',dss:'MD. ALAMIN'}};
+        });
+        if(currentUser!=='admin'||session!==appSessionGeneration)return;
+        if(conflict)throw Error('DSO 847 already has a different assignment. Review existing mapping first.');
+        const saved=result.snapshot.val();
+        if(!Object.values(saved||{}).some(r=>normalizeScopeWallet(r?.dso)==='847'&&resolveDssName(r?.dss)===resolveDssName('MD. ALAMIN')))throw Error('Assignment was not saved.');
+        applyCommonDssDsoAssignments(saved);
+        if(result.committed)void firebaseRestWrite('dms_live_update_signal',JSON.stringify({type:'assignment',revision:Date.now()}),'PUT',null,8000).catch(()=>{});
+        setMorningStatus(status,'DSO 847 is assigned to Alamin. Existing assignments preserved.','ok');
+    }catch(e){if(currentUser==='admin'&&session===appSessionGeneration)setMorningStatus(status,e.message,'error');}
+    finally{if(button)button.disabled=false;}
+}
 async function saveAssignmentExcel(){
     if(getRoleInfo().role!=='Admin'){alert('Only Admin can upload assignments.');return;}if(!pendingAssignmentRows){alert('Select a valid assignment Excel first.');return;}if(!db){setMorningStatus('assignment-upload-status','Database is not connected.','error');return;}
     const payload={};pendingAssignmentRows.forEach((x,i)=>payload['assignment_'+i]={dss:x.dss,dso:x.dso});
@@ -5002,7 +5027,7 @@ function populateKycDsoWallets(){
     const role=getRoleInfo();let wallets=[];
     if(role.role==='DSO')wallets=[normalizeScopeWallet(role.dsoWallet)];
     else if(role.role==='DSS')wallets=Array.from(getAssignedDsoWalletsForDss(role.dssName));
-    else if(role.role==='Admin'||role.role==='DM')for(let n=801;n<=846;n++)wallets.push('01332517'+String(n));
+    else if(role.role==='Admin'||role.role==='DM')for(let n=801;n<=847;n++)wallets.push('01332517'+String(n));
     wallets=[...new Set(wallets.map(normalizeScopeWallet).filter(Boolean))].sort((a,b)=>Number(a)-Number(b));
     const current=normalizeScopeWallet(select.value||'');
     select.innerHTML=(role.role==='DSO'?'':'<option value="">Select DSO Wallet</option>')+wallets.map(w=>'<option value="'+escapeMorningHtml(w)+'">'+escapeMorningHtml(w.slice(-3))+'</option>').join('');
@@ -5577,7 +5602,7 @@ function setupReportFilters(prefix){
  const role=getRoleInfo(),date=document.getElementById(prefix+'-filter-date');
  if(date&&date.dataset.owner!==String(currentUser)){date.value=prefix==='kyc'?'':getDhakaToday();date.dataset.owner=String(currentUser);if(prefix==='kyc'){const month=document.getElementById('kyc-filter-month');if(month)month.value='';kycStatusPage=1;kycStatusPageSize=25;}}
  let names=[...new Set([...Object.values(DSS_LOGIN_IDS).map(x=>x.toUpperCase()),...dssDsoAssignmentIndex.keys()])];
- let wallets=Array.from({length:46},(_,i)=>String(801+i));
+ let wallets=Array.from({length:47},(_,i)=>String(801+i));
  if(prefix==='kyc'){
   if(!['Admin','DM','DSS','DSO'].includes(role.role)){names=[];wallets=[];}
   if(role.role==='DSS'){names=[String(role.dssName).toUpperCase()];wallets=[...getAssignedDsoWalletsForDss(role.dssName)];}

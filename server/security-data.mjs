@@ -1,7 +1,7 @@
 // All client data paths are allowlisted. Scope is resolved from verified identity,
 // never from a role, wallet, DSS name or user ID supplied by the browser.
 export const DSS_USERS={sohag:'MOHOSIN HOSSAIN SOHAG',alamin:'MD. ALAMIN',imran:'MD. IMRAN HOSSAIN',rubel:'RUBEL',shofiq:'MD. SHOFIQ'};
-export const wallet=v=>{const n=String(v||'').replace(/\D/g,'');return /^8(?:0[1-9]|[1-3]\d|4[0-6])$/.test(n)?n:/^0?13325178(?:0[1-9]|[1-3]\d|4[0-6])$/.test(n)?n.slice(-3):'';};
+export const wallet=v=>{const n=String(v||'').replace(/\D/g,'');return /^8(?:0[1-9]|[1-3]\d|4[0-7])$/.test(n)?n:/^0?13325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(n)?n.slice(-3):'';};
 const name=v=>String(v||'').trim().toUpperCase().replace(/\s+/g,' ');
 export function securityScope(id,assignments={}){
  const all=['admin','zahangir'].includes(id),dss=DSS_USERS[id],own=wallet(id),wallets=new Set();
