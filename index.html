@@ -1845,7 +1845,7 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
       window.addEventListener('error',guaranteeLoginScreen);
     })();
     </script>
-    <script id="dms-app-bundle" src="dms-app.js?build={{ site.github.build_revision }}"></script>
+    <script defer src="assets/device-admin.js?build={{ site.github.build_revision }}"></script><script id="dms-app-bundle" src="dms-app.js?build={{ site.github.build_revision }}"></script>
 
 <style>html.attendance-open,html.attendance-open body{overflow:hidden!important}#dms-attendance-shell{position:fixed;inset:0;z-index:20000;background:#f1f5f7;display:none}#dms-attendance-shell.open{display:block}#dms-attendance-frame{border:0;width:100%;height:100%;height:100dvh;display:block}#dms-attendance-close{position:absolute;right:12px;bottom:14px;padding:10px 16px;background:#102c38;color:white;border:0;border-radius:9px;z-index:1}</style>
 <section id="dms-attendance-shell" aria-label="Attendance"><iframe id="dms-attendance-frame" title="DMS Attendance" referrerpolicy="same-origin"></iframe><button id="dms-attendance-close" type="button" onclick="closeDmsAttendance()">DMS-এ ফিরুন</button></section>

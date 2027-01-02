@@ -20,7 +20,7 @@ function readTargetMetric(idToken,month,metric,useCache,user,session){
  return entry.promise;
 }
 function loadCached(){return load(true);}
-function wallet(v){const s=String(v??'').trim();return /^(?:0?1332517)?8(?:0[1-9]|[1-3]\d|4[0-7])$/.test(s)?s.slice(-3):'';}
+function wallet(v){const s=String(v??'').trim();return /^(?:0?1332517)?8(?:0[1-9]|[1-9]\d)$/.test(s)?s.slice(-3):'';}
 function amount(v){const s=String(v??'').trim().replace(/[,৳\s]/g,'');return /^\d+(?:\.\d+)?$/.test(s)?Number(s):NaN;}
 const header=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[^a-z0-9\u0980-\u09ff]/g,'');
 const dsoHeaders=new Set(['dso','dsowallet','dsoid','dsonumber','dsono','dsowalletnumber','dsowalletno','ডিএসও','ডিএসওনম্বর']);
