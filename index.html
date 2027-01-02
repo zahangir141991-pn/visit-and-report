@@ -337,7 +337,7 @@ layout: null
 .nav-sidebar .visit-menu-btn:hover{background:#f1f5f9;color:var(--primary);}
 .nav-sidebar #nav-settings{order:5!important;display:flex!important;justify-content:flex-start!important;align-items:center!important;text-align:left!important;margin-top:5px;}
 .nav-sidebar #nav-notices{order:6!important;}
-.nav-sidebar #nav-admin{order:7!important;}
+.nav-sidebar #nav-admin,.nav-sidebar #nav-device-approval{order:7!important;}
 .nav-sidebar .sidebar-spacer{order:7;flex:1 1 auto;min-height:12px;}
 .nav-sidebar #nav-login-info{order:8!important;}
 .nav-sidebar #sidebar-app-refresh{order:9;width:100%;flex:none;border:0;background:#eff6ff;color:#1d4ed8;border-radius:10px;padding:12px 13px;margin:4px 0;display:flex;align-items:center;gap:11px;font-size:.86rem;font-weight:800;cursor:pointer;text-align:left;box-sizing:border-box;}
@@ -1422,6 +1422,10 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
                 <div class="table-wrap"><div class="table-responsive"><table class="reports-table"><thead><tr><th>Visit Time</th><th>DSO</th><th>Uddokta Name</th><th>Uddokta Number</th><th>Festoon</th><th>Banner</th><th>File</th><th>Review</th><th>Location</th><th>Photo</th><th>Details</th></tr></thead><tbody id="reports-table-body"></tbody></table></div></div>
             </div>
 
+            <div id="view-device-approval" class="page hidden" aria-hidden="true">
+                <h2 style="font-size:1.1rem; margin-bottom:12px;">Device Approval</h2>
+            </div>
+
             <!-- Admin Panel -->
             <div id="view-admin" class="page">
                 <h2 style="font-size:1.1rem; margin-bottom:12px;">Admin Management Panel</h2>
@@ -1813,6 +1817,7 @@ html:not([data-dms-passkey-supported]) #view-login #dms-passkey-login,
         <div class="nav-item" id="nav-settings" onclick="switchTab('change-pass')"><span>⚙️</span><span>Setting</span></div>
         <div class="nav-item hidden" id="nav-notices" onclick="switchTab('notices')"><span>🔔</span><span>Notice <b id="notice-badge" class="notice-nav-badge hidden">0</b></span></div>
         <div class="nav-item hidden" id="nav-admin" onclick="switchTab('admin')"><span>🛠️</span><span>Admin</span></div>
+        <div class="nav-item hidden" id="nav-device-approval" onclick="switchTab('device-approval')"><span>🛡️</span><span>Device Approval</span></div>
         <div class="sidebar-spacer"></div>
         <div class="nav-item hidden" id="nav-login-info" onclick="openLoginInformation()"><span>📱</span><span>Login Information</span></div>
         <label class="dms-theme-control"><span>Theme</span><select data-dms-theme-picker><option value="glassy">Glassy</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
