@@ -95,3 +95,30 @@ test('20K daily count uses latest date, a daily gap and no monthly projection',(
  const s=summarize({targets:{847:10},history:{'2027-01-01':{847:7},'2027-01-02':{847:3}}},'2027-01','2027-01-03',false,true);
  assert.equal(s.latest.amount,3);assert.equal(s.pct,30);assert.equal(s.daily,7);assert.equal(s.trend,null);assert.equal(s.trendPct,null);
 });
+
+const {mergeMorningSnapshot,needsMorningSnapshot}=DmsTargets;
+const map={dso:0,agent:1,status:2,lastDayB2bs:3,lastDayB2br:4,mtdTxn:5,mtdCashIn:6,islamicCico:7};
+const date='2027-01-01',today='2027-01-02',month='2027-01';
+const report={asOf:date,reportDate:today,headers:['DSO','AGENT','STATUS','LAST_DAY_B2BS','LAST_DAY_B2BR','MTD_TXN','MTD_CASH_IN','MTD Islamic CICO'],rows:[[801,'a','ACTIVE',10000,10000,600000,200,50],[847,'b','ACTIVE',18000,2000,500000,300,30],[847,'b','ACTIVE',18000,2000,0,0,0],[847,'c','INACTIVE',30000,0,100,0,0]],rowCount:4};
+const data={cico:{targets:{801:1000,847:1000},history:{[date]:{801:123}}},b2b20:{targets:{801:10,847:10},history:{}}};
+test('missing target history recovers from exact-day scoped report without overriding existing history',()=>{
+ assert.equal(needsMorningSnapshot(data,date),true);const result=mergeMorningSnapshot(data,report,month,today,map);
+ assert.deepEqual(result.cico.history[date],{801:123,847:500100});
+ assert.deepEqual(result.b2b20.history[date],{801:1,847:1});
+ assert.deepEqual(data.cico.history[date],{801:123});assert.deepEqual(data.b2b20.history,{});
+ assert.equal(summarize(result.cico,month,today,true).latest.reported,2);
+ assert.equal(summarize(result.b2b20,month,today,true,true).pct,10);
+});
+test('rejects stale or incomplete report and preserves scope',()=>{
+ assert.equal(mergeMorningSnapshot(data,{...report,asOf:'2026-12-31'},month,today,map),data);
+ assert.equal(mergeMorningSnapshot(data,{...report,rowCount:5},month,today,map),data);
+ const scoped={b2b20:{targets:{801:10},history:{}}};
+ assert.deepEqual(mergeMorningSnapshot(scoped,report,month,today,map).b2b20.history[date],{801:1});
+ assert.deepEqual(mergeMorningSnapshot(data,report,month,today,{...map,lastDayB2br:-1}).b2b20.history,{});
+});
+test('partial monthly trend is available without fabricating missing DSO achievement',()=>{
+ const s=summarize(data.cico,month,today,true);
+ assert.equal(s.latest.reported,1);assert.equal(s.latest.targeted,2);assert.equal(s.trend,123*31);
+ assert.equal(s.trendPct,123*31/2000*100);
+ assert.equal(summarize({targets:{801:5},history:{[date]:{801:2}}},month,today,true,true).trend,null);
+});
