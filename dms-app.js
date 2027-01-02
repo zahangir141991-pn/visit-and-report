@@ -956,6 +956,7 @@
                 }
                 return stillCurrent();
             }
+            if (activeId === 'view-device-approval') return currentUser==='admin' && (await window.DmsDeviceAdmin?.open())===true;
             if (activeId === 'view-form' || activeId === 'view-admin' || activeId === 'view-assignment-upload') {
                 const meta = await firebaseValueOnce(UDDOKTA_MASTER_META_PATH);
                 if(!stillCurrent())return false;
@@ -1264,6 +1265,7 @@
 
                 const adminNav = document.getElementById('nav-admin');
                 if (adminNav) adminNav.classList.toggle('hidden', user !== 'admin');
+                document.getElementById('nav-device-approval')?.classList.toggle('hidden', user !== 'admin');
                 const loginInfoNav = document.getElementById('nav-login-info');
                 if (loginInfoNav) loginInfoNav.classList.toggle('hidden', user !== 'admin');
                 const noticeNav = document.getElementById('nav-notices');
@@ -3167,14 +3169,14 @@ function deferVisiblePageWork(tab,task){
                 tab = 'change-pass';
                 setTimeout(() => document.getElementById('old-password')?.focus(), 0);
             }
-            if ((tab === 'admin' || tab === 'login-info' || tab === 'uploads') && currentUser !== 'admin') return;
+            if ((tab === 'admin' || tab === 'device-approval' || tab === 'login-info' || tab === 'uploads') && currentUser !== 'admin') return;
             if (tab === 'monthly-performance' && !['Admin','DM','DSS','DSO'].includes(getRoleInfo().role)) return;
             if (tab === 'morning-upload' && getRoleInfo().role !== 'Admin') return;
             if (tab === 'afternoon-upload' && getRoleInfo().role !== 'Admin') return;
             if (tab === 'assignment-upload' && getRoleInfo().role !== 'Admin') return;
             if (tab === 'login-info') { try { startAdminLoginMonitoring(); loadAdminLoginInfo(); loadAdminLatestLoginAlert(); } catch (_) {} }
             // Single-page navigation: ONLY the clicked page is visible.
-            const pages = ['dashboard','visit-feedback','form','daily','notices','admin','uploads','login-info','change-pass','morning-upload','morning-report','afternoon-upload','afternoon-report','assignment-upload','monthly-performance','mtd-degrowth','dss-report-summary','kyc-collection','kyc-status'];
+            const pages = ['dashboard','visit-feedback','form','daily','notices','admin','device-approval','uploads','login-info','change-pass','morning-upload','morning-report','afternoon-upload','afternoon-report','assignment-upload','monthly-performance','mtd-degrowth','dss-report-summary','kyc-collection','kyc-status'];
             pages.forEach(name => {
                 const el = document.getElementById('view-' + name);
                 if (!el) return;
@@ -3183,7 +3185,7 @@ function deferVisiblePageWork(tab,task){
                 el.setAttribute('aria-hidden', 'true');
             });
 
-            ['dashboard','form','daily','notices','admin','uploads','login-info','settings','reports','kyc'].forEach(name => {
+            ['dashboard','form','daily','notices','admin','device-approval','uploads','login-info','settings','reports','kyc'].forEach(name => {
                 const nav = document.getElementById('nav-' + name);
                 if (nav) nav.classList.remove('active');
             });
@@ -3230,6 +3232,7 @@ function deferVisiblePageWork(tab,task){
                 populateDsoFilter();
                 scheduleRenderReports();
             }
+            if (tab === 'device-approval') deferVisiblePageWork(tab,()=>window.DmsDeviceAdmin?.open());
             if (tab === 'notices') renderNotices();
             if (tab === 'visit-feedback') window.DmsVisitFeedback?.open();
             if (tab === 'dashboard') {
@@ -5495,7 +5498,7 @@ document.addEventListener('click', function(e){
     const id = item.id || '';
     const map = {
         'nav-dashboard':'dashboard', 'nav-form':'form', 'nav-daily':'daily',
-        'nav-settings':'change-pass', 'nav-notices':'notices', 'nav-admin':'admin'
+        'nav-settings':'change-pass', 'nav-notices':'notices', 'nav-admin':'admin', 'nav-device-approval':'device-approval'
     };
     const tab = map[id];
     if(!tab) return;
