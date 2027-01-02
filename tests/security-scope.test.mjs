@@ -67,3 +67,11 @@ test('DSO 847 is restricted to its own wallet, Alamin requires a persisted assig
  assert.equal(securityScope('rubel',{a:{dso:'847',dss:'MD. ALAMIN'}}).wallets.has('847'),false);
  assert.equal(securityScope('alamin',{a:{dso:'847',dss:'MD. ALAMIN'},b:{dso:'847',dss:'RUBEL'}}).wallets.has('847'),false);
 });
+
+
+ test('Rubel inherits only the previous Imran team and Imran has no active scope',()=>{
+ const assignments={a:{dso:'801',dss:'MD. IMRAN HOSSAIN'},b:{dso:'802',dss:'IMRAN'},c:{dso:'803',dss:'MD. ALAMIN'},d:{dso:'804',dss:'IMRAN EXTRA'}};
+ assert.deepEqual([...securityScope('rubel',assignments).wallets].sort(),['801','802']);
+ assert.equal(securityScope('imran',assignments).wallets.size,0);
+ assert.equal(securityScope('alamin',assignments).wallets.has('801'),false);
+});

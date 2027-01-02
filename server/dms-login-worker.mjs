@@ -39,7 +39,7 @@ export function normalizeUser(value){
  if(/^\d{3}$/.test(id)&&numeric>=801&&numeric<=847)return '01332517'+id;
  return id;
 }
-export function approvedUser(id){return ['admin','zahangir','alamin','sohag','imran','rubel','shofiq'].includes(id)||/^013325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(id)}
+export function approvedUser(id){return ['admin','zahangir','alamin','sohag','rubel','shofiq'].includes(id)||/^013325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(id)}
 export async function passwordMatches(account,id,password){
  if(!account||account.enabled===false||account.disabled===true)return false;
  if(account.passwordAlgorithm==='pbkdf2-sha256'){
@@ -90,9 +90,9 @@ async function issueToken(env,id,account,attendanceOnly){
  return signedJwt(env,{iss:c.account.client_email,sub:c.account.client_email,aud:'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit',iat:now,exp:now+3600,uid:'dms_'+id,claims:loginClaims(id,{...account,dmsAssignments},attendanceOnly)});
 }
 // Read-only monthly access: verify Firebase session before selecting server-owned scope.
-const performanceDssUsers={sohag:'MOHOSIN HOSSAIN SOHAG',alamin:'MD. ALAMIN',imran:'MD. IMRAN HOSSAIN',rubel:'RUBEL',shofiq:'MD. SHOFIQ'};
+const performanceDssUsers={sohag:'MOHOSIN HOSSAIN SOHAG',alamin:'MD. ALAMIN',rubel:'MD. IMRAN HOSSAIN',shofiq:'MD. SHOFIQ'};
 export function performanceWallet(value){const n=String(value||'').replace(/\D/g,'');if(/^8(?:0[1-9]|[1-3]\d|4[0-7])$/.test(n))return n;if(/^0?13325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(n))return String(800+Number(n.slice(-2)));return '';}
-function performanceDss(value){const n=String(value||'').trim().toUpperCase().replace(/\s+/g,' ');return ({SOHAG:performanceDssUsers.sohag,ALAMIN:performanceDssUsers.alamin,IMRAN:performanceDssUsers.imran,RUBEL:performanceDssUsers.rubel,SHOFIQ:performanceDssUsers.shofiq})[n]||n;}
+function performanceDss(value){const n=String(value||'').trim().toUpperCase().replace(/\s+/g,' ');return ({SOHAG:performanceDssUsers.sohag,ALAMIN:performanceDssUsers.alamin,IMRAN:performanceDssUsers.rubel,RUBEL:performanceDssUsers.rubel,SHOFIQ:performanceDssUsers.shofiq})[n]||n;}
 export function scopedPerformance(id,reports,master){
  const all=['admin','zahangir'].includes(id),own=/^013325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(id)?performanceWallet(id):'',dss=performanceDssUsers[id];
  if(!all&&!own&&!dss)throw Object.assign(Error('Report permission required'),{status:403});

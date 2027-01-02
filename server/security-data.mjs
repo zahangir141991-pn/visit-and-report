@@ -1,13 +1,13 @@
 // All client data paths are allowlisted. Scope is resolved from verified identity,
 // never from a role, wallet, DSS name or user ID supplied by the browser.
-export const DSS_USERS={sohag:'MOHOSIN HOSSAIN SOHAG',alamin:'MD. ALAMIN',imran:'MD. IMRAN HOSSAIN',rubel:'RUBEL',shofiq:'MD. SHOFIQ'};
+export const DSS_USERS={sohag:'MOHOSIN HOSSAIN SOHAG',alamin:'MD. ALAMIN',rubel:'MD. IMRAN HOSSAIN',shofiq:'MD. SHOFIQ'};
 export const wallet=v=>{const n=String(v||'').replace(/\D/g,'');return /^8(?:0[1-9]|[1-3]\d|4[0-7])$/.test(n)?n:/^0?13325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(n)?n.slice(-3):'';};
 const name=v=>String(v||'').trim().toUpperCase().replace(/\s+/g,' ');
 export function securityScope(id,assignments={}){
  const all=['admin','zahangir'].includes(id),dss=DSS_USERS[id],own=wallet(id),wallets=new Set();
  if(own)wallets.add(own);
  // Ambiguous assignment fails closed. Short aliases have exact canonical mappings.
- const seen=new Map();for(const r of Object.values(assignments||{})){const w=wallet(r?.dso),n=DSS_USERS[String(r?.dss||'').trim().toLowerCase()]||name(r?.dss);if(!w||!n)continue;if(!seen.has(w))seen.set(w,new Set());seen.get(w).add(n);}
+ const seen=new Map();for(const r of Object.values(assignments||{})){const w=wallet(r?.dso),n=(name(r?.dss)==='IMRAN'?DSS_USERS.rubel:DSS_USERS[String(r?.dss||'').trim().toLowerCase()])||name(r?.dss);if(!w||!n)continue;if(!seen.has(w))seen.set(w,new Set());seen.get(w).add(n);}
  if(dss)for(const [w,names]of seen)if(names.size===1&&names.has(dss))wallets.add(w);
  return {id,all,dss,own,wallets};
 }

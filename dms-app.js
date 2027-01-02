@@ -229,7 +229,7 @@
         try { if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(list=>Promise.all(list.map(r=>r.unregister()))).catch(()=>{}); } catch (_) {}
 
         // Credentials remain only in this tab's memory for the current login session.
-        const fixedUserIds = ['admin','zahangir','alamin','sohag','imran','rubel','shofiq'];
+        const fixedUserIds = ['admin','zahangir','alamin','sohag','rubel','shofiq'];
         try { localStorage.removeItem('dm_app_passwords'); } catch (_) {}
 
         let uddoktaDB = [];
@@ -270,12 +270,12 @@
             const u = String(currentUser || '').toLowerCase();
             if (u === 'admin') return { role: 'Admin', all: true };
             if (u === 'zahangir') return { role: 'DM', all: true };
-            if (['sohag','alamin','imran','rubel','shofiq'].includes(u)) {
+            if (['sohag','alamin','rubel','shofiq'].includes(u)) {
                 const map = {
                     sohag: 'MOHOSIN HOSSAIN SOHAG',
                     alamin: 'MD. ALAMIN',
-                    imran: 'MD. IMRAN HOSSAIN',
-                    rubel: 'RUBEL',
+                    // Rubel takes over the existing Imran team key without rewriting historical data.
+                    rubel: 'MD. IMRAN HOSSAIN',
                     shofiq: 'MD. SHOFIQ'
                 };
                 return { role: 'DSS', dssName: map[u] };
@@ -327,7 +327,7 @@
             sohag: 'MOHOSIN HOSSAIN SOHAG',
             alamin: 'MD. ALAMIN',
             imran: 'MD. IMRAN HOSSAIN',
-            rubel: 'RUBEL',
+            rubel: 'MD. IMRAN HOSSAIN',
             shofiq: 'MD. SHOFIQ'
         };
         function isDssLoginUser(user){
@@ -436,7 +436,7 @@
                 'SOHAG':'MOHOSIN HOSSAIN SOHAG',
                 'ALAMIN':'MD. ALAMIN',
                 'IMRAN':'MD. IMRAN HOSSAIN',
-                'RUBEL':'RUBEL',
+                'RUBEL':'MD. IMRAN HOSSAIN',
                 'SHOFIQ':'MD. SHOFIQ'
             };
             return (aliases[x] || x) === (aliases[y] || y);
@@ -1246,7 +1246,7 @@
                 const dsoUserId = roleInfo.role === 'DSO' ? String(roleInfo.dsoWallet || '').slice(-3) : '';
                 const displayName = roleInfo.role === 'Admin' ? 'ADMIN' :
                     (roleInfo.role === 'DM' ? 'DM - ZAHANGIR' :
-                    (roleInfo.role === 'DSS' ? 'DSS - ' + String(roleInfo.dssName || user).toUpperCase() :
+                    (roleInfo.role === 'DSS' ? 'DSS - ' + (user==='rubel'?'RUBEL':String(roleInfo.dssName || user).toUpperCase()) :
                     (roleInfo.role === 'DSO' ? 'DSO - ' + dsoUserId : user.toUpperCase())));
                 const headerNameEl = document.getElementById('header-user-name');
                 const topUserId = roleInfo.role === 'DSO' ? dsoUserId : String(user || '').toUpperCase();
@@ -5670,7 +5670,7 @@ async function getKycPhoto(id){
 let appSessionGeneration=0;
 function resolveDssName(value){
  const name=String(value||'').trim().toUpperCase().replace(/\s+/g,' ');
- const aliases={SOHAG:'MOHOSIN HOSSAIN SOHAG',ALAMIN:'MD. ALAMIN',IMRAN:'MD. IMRAN HOSSAIN',RUBEL:'RUBEL',SHOFIQ:'MD. SHOFIQ'};return aliases[name]||name;
+ const aliases={SOHAG:'MOHOSIN HOSSAIN SOHAG',ALAMIN:'MD. ALAMIN',IMRAN:'MD. IMRAN HOSSAIN',RUBEL:'MD. IMRAN HOSSAIN',SHOFIQ:'MD. SHOFIQ'};return aliases[name]||name;
 }
 function rescopeExcelReports(){
  if(!currentUser)return;
