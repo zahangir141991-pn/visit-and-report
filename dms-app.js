@@ -258,10 +258,10 @@
         function normalizeLoginUserId(raw) {
             let u = String(raw || '').trim().toLowerCase();
             // Canonical DSO user IDs: 01332517801 ... 01332517847.
-            if (/^013325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(u)) return u;
+            if (/^013325178(?:0[1-9]|[1-9]\d)$/.test(u)) return u;
             // Backward-compatible input: old 1332517801... and short 801... are converted to the new user ID.
-            if (/^13325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(u)) return '0' + u;
-            if (/^8(?:0[1-9]|[1-3]\d|4[0-7])$/.test(u)) return '013325178' + String(Number(u) - 800).padStart(2, '0');
+            if (/^13325178(?:0[1-9]|[1-9]\d)$/.test(u)) return '0' + u;
+            if (/^8(?:0[1-9]|[1-9]\d)$/.test(u)) return '013325178' + String(Number(u) - 800).padStart(2, '0');
             if (u === 'dm-zahangir') return 'zahangir';
             return u;
         }
@@ -280,7 +280,7 @@
                 };
                 return { role: 'DSS', dssName: map[u] };
             }
-            if (/^013325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(u)) return { role: 'DSO', dsoWallet: u.slice(1), loginId: u };
+            if (/^013325178(?:0[1-9]|[1-9]\d)$/.test(u)) return { role: 'DSO', dsoWallet: u.slice(1), loginId: u };
             return { role: 'Field Staff' };
         }
 
@@ -289,9 +289,9 @@
             // Master data may contain 801, 01332517801, or 1332517801.
             const digits = String(value || '').replace(/\D/g, '');
             if (!digits) return '';
-            if (/^8(?:0[1-9]|[1-3]\d|4[0-7])$/.test(digits)) return String(Number(digits));
-            if (/^013325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(digits)) return String(800 + Number(digits.slice(-2)));
-            if (/^13325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(digits)) return String(800 + Number(digits.slice(-2)));
+            if (/^8(?:0[1-9]|[1-9]\d)$/.test(digits)) return String(Number(digits));
+            if (/^013325178(?:0[1-9]|[1-9]\d)$/.test(digits)) return String(800 + Number(digits.slice(-2)));
+            if (/^13325178(?:0[1-9]|[1-9]\d)$/.test(digits)) return String(800 + Number(digits.slice(-2)));
             return digits.replace(/^0+/, '');
         }
 
@@ -511,6 +511,8 @@
         }
         const DMS_AUTH_SERVER='https://dms-attendance-login.zahangir-ithome.workers.dev';
         async function authServerRequest(path,input){
+            if(['/login','/passkey/login/finish','/password','/admin/password'].includes(path)&&globalThis.DmsDeviceAdmin)
+                input={...input,deviceSecret:globalThis.DmsDeviceAdmin.secret()};
             const loginPhase={'/login':'Password server','/passkey/login/start':'Fingerprint challenge','/passkey/login/finish':'Fingerprint server'}[path];
             const timing=loginPhase?dmsLoginTiming:null,started=timing?performance.now():0;
             const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
@@ -1181,7 +1183,7 @@
             const user = normalizeLoginUserId(rawUser);
             const pass = passEl ? String(passEl.value || '') : '';
             if(!user||!pass){showLoginAlert('User ID এবং Password দিন।','error');return false;}
-            if(!fixedUserIds.includes(user)&&!/^013325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(user)){showLoginAlert('অনুমোদিত User ID দিন।','error');return false;}
+            if(!fixedUserIds.includes(user)&&!/^013325178(?:0[1-9]|[1-9]\d)$/.test(user)){showLoginAlert('অনুমোদিত User ID দিন।','error');return false;}
             loginInProgress = true;
             dmsLoginTiming=beginDmsLoginTiming('Password');
             if(loginButton){loginButton.disabled=true;if(loginLabel)loginLabel.textContent='Checking...';}
@@ -1385,7 +1387,7 @@
 
 function clearPrivateSessionData(){
  document.getElementById('dms-login-speed')?.remove();dmsLoginTiming=null;
- window.clearMtdDegrowthReport?.();
+ window.DmsDeviceAdmin?.clear();window.clearMtdDegrowthReport?.();
  window.clearDssReportSummary?.();
  privateDataStorage.clear();purgePersistentPrivateData();
  uddoktaDB=[];authoritativeUddoktaDB=[];reportsData=[];kycRecords=[];
@@ -1607,11 +1609,11 @@ function clearPrivateSessionData(){
             if (!v) return '';
             v = v.replace(/\.0+$/, '');
             const digits = v.replace(/\D/g, '');
-            if (/^8(?:0[1-9]|[1-3]\d|4[0-7])$/.test(digits)) {
+            if (/^8(?:0[1-9]|[1-9]\d)$/.test(digits)) {
                 return '13325178' + String(Number(digits) - 800).padStart(2, '0');
             }
-            if (/^013325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(digits)) return digits.slice(1);
-            if (/^13325178(?:0[1-9]|[1-3]\d|4[0-7])$/.test(digits)) return digits;
+            if (/^013325178(?:0[1-9]|[1-9]\d)$/.test(digits)) return digits.slice(1);
+            if (/^13325178(?:0[1-9]|[1-9]\d)$/.test(digits)) return digits;
             return v;
         }
 
@@ -1791,6 +1793,21 @@ function clearPrivateSessionData(){
         // Performance index: avoids scanning the full Uddokta master for every report row.
         let dssDsoAssignmentIndex = new Map();
         let commonDssDsoAssignmentsLoaded = false;
+        function configuredDsoWallets(){
+            const ids=new Set(Array.from({length:47},(_,i)=>String(801+i)));
+            for(const wallets of dssDsoAssignmentIndex.values())for(const id of wallets)if(normalizeScopeWallet(id))ids.add(normalizeScopeWallet(id));
+            return Array.from(ids).sort((a,b)=>Number(a)-Number(b));
+        }
+        function refreshConfiguredPasswordUsers(){
+            if(currentUser!=='admin')return;
+            for(const id of ['admin-password-user','reset-user-select']){
+                const group=document.getElementById(id)?.querySelector('optgroup[label="DSO"]');
+                if(!group)continue;
+                const known=new Set(Array.from(group.options,o=>o.value));
+                for(const wallet of configuredDsoWallets()){const user='01332517'+wallet;if(known.has(user))continue;
+                    const opt=document.createElement('option');opt.value=user;opt.textContent='DSO - '+wallet;group.append(opt);}
+            }
+        }
         function rebuildDssDsoAssignmentIndex(rows) {
             if (commonDssDsoAssignmentsLoaded) return;
             const next = new Map();
@@ -1807,7 +1824,7 @@ function clearPrivateSessionData(){
             const values=Array.isArray(data)?data:Object.values(data||{}),next=new Map();
             values.forEach(item=>{const dss=resolveDssName(item&&item.dss),dso=normalizeScopeWallet(item&&item.dso);if(!dss||!dso)return;if(!next.has(dss))next.set(dss,new Set());next.get(dss).add(dso);});
             if(!next.size)return false;
-            commonDssDsoAssignmentsLoaded=true;dssDsoAssignmentIndex=next;rescopeExcelReports();
+            commonDssDsoAssignmentsLoaded=true;dssDsoAssignmentIndex=next;rescopeExcelReports();refreshConfiguredPasswordUsers();
             try{privateDataStorage.setItem('dss_dso_assignments_common',JSON.stringify(values));}catch(e){}
             return true;
         }
@@ -3013,7 +3030,7 @@ function clearPrivateSessionData(){
                     const set=new Set();
                     (uddoktaDB||[]).forEach(x=>{ const w=normalizeScopeWallet(x&&x[0]); if(w) set.add(w); });
                     // Always include all valid DSO keys even if master is still syncing.
-                    for(let n=801;n<=847;n++) set.add(String(n));
+                    for(const wallet of configuredDsoWallets()) set.add(wallet);
                     wallets=Array.from(set);
                 }
                 // Legacy Firebase rows are inconsistent: DSO may be stored as 801,
@@ -3021,7 +3038,7 @@ function clearPrivateSessionData(){
                 const seenJobs=new Set();
                 wallets.forEach(w=>{
                     const short=normalizeScopeWallet(w);
-                    if(!/^8(?:0[1-9]|[1-3]\d|4[0-7])$/.test(short)) return;
+                    if(!/^8(?:0[1-9]|[1-9]\d)$/.test(short)) return;
                     const suffix=String(Number(short)-800).padStart(2,'0');
                     const variants=[short,'13325178'+suffix,'013325178'+suffix];
                     variants.forEach(v=>['dsoWallet','dsoNumber','user'].forEach(child=>{
@@ -3063,7 +3080,7 @@ function clearPrivateSessionData(){
             const lower = rawUser.toLowerCase();
             if (!rawUser || lower==='admin' || lower==='zahangir' || lower==='dm-zahangir' || isDssLoginUser(lower)) return false;
             const userWallet = normalizeScopeWallet(rawUser);
-            if (!/^8(?:0[1-9]|[1-3]\d|4[0-7])$/.test(userWallet)) return false;
+            if (!/^8(?:0[1-9]|[1-9]\d)$/.test(userWallet)) return false;
             const reportWallet = normalizeScopeWallet(r?.dsoWallet || r?.dsoNumber || rawUser);
             return !reportWallet || reportWallet === userWallet;
         }
@@ -3246,14 +3263,10 @@ function deferVisiblePageWork(tab,task){
                 if (selectedDss) {
                     wallets = Array.from(getAssignedDsoWalletsForDss(selectedDss));
                 } else {
-                    for (let i = 801; i <= 847; i++) {
-                        wallets.push('13325178' + String(i - 800).padStart(2, '0'));
-                    }
+                    for (const wallet of configuredDsoWallets()) wallets.push('1332517'+wallet);
                 }
             } else {
-                for (let i = 801; i <= 847; i++) {
-                    wallets.push('13325178' + String(i - 800).padStart(2, '0'));
-                }
+                for (const wallet of configuredDsoWallets()) wallets.push('1332517'+wallet);
             }
 
             wallets = [...new Set(wallets.map(normalizeScopeWallet).filter(Boolean))]
@@ -4135,7 +4148,7 @@ async function saveReportInParallelChunks(reportType,payload,targetSnapshot){
         const rowsByDso=new Map();
         for(const row of rows){
             const dso=normalizeScopeWallet(row[dsoColumn]);
-            if(!/^8(?:0[1-9]|[1-3][0-9]|4[0-7])$/.test(dso))continue;
+            if(!/^8(?:0[1-9]|[1-9][0-9])$/.test(dso))continue;
             if(!rowsByDso.has(dso))rowsByDso.set(dso,[]);
             rowsByDso.get(dso).push(row);
         }
@@ -5034,7 +5047,7 @@ function populateKycDsoWallets(){
     const role=getRoleInfo();let wallets=[];
     if(role.role==='DSO')wallets=[normalizeScopeWallet(role.dsoWallet)];
     else if(role.role==='DSS')wallets=Array.from(getAssignedDsoWalletsForDss(role.dssName));
-    else if(role.role==='Admin'||role.role==='DM')for(let n=801;n<=847;n++)wallets.push('01332517'+String(n));
+    else if(role.role==='Admin'||role.role==='DM')for(const wallet of configuredDsoWallets())wallets.push('01332517'+wallet);
     wallets=[...new Set(wallets.map(normalizeScopeWallet).filter(Boolean))].sort((a,b)=>Number(a)-Number(b));
     const current=normalizeScopeWallet(select.value||'');
     select.innerHTML=(role.role==='DSO'?'':'<option value="">Select DSO Wallet</option>')+wallets.map(w=>'<option value="'+escapeMorningHtml(w)+'">'+escapeMorningHtml(w.slice(-3))+'</option>').join('');

@@ -69,7 +69,8 @@ test('January 2027 target imports 47 DSOs including 847 and 5 Lac with restricte
  assert.equal(data.targets['847'],1000.25);
  assert.equal(data.metrics.five['847'],10);
  assert.equal(data.metrics.islamic['847'],100);
- assert.throws(()=>DmsTargets.parse([['DSO','CICO'],[848,1000]]),/Invalid/);
+ assert.deepEqual(DmsTargets.parse([['DSO','CICO'],[848,1000]]),{848:1000});
+ assert.throws(()=>DmsTargets.parse([['DSO','CICO'],[900,1000]]),/Invalid/);
  const assignments={a:{dso:'847',dss:'SOHAG'},b:{dso:'801',dss:'RUBEL'}};
  assert.equal(scopedTargets('admin',data,assignments).targets['847'],1000.25);
  assert.deepEqual(scopedTargets('sohag',data,assignments).targets,{847:1000.25});
@@ -122,3 +123,4 @@ test('partial monthly trend is available without fabricating missing DSO achieve
  assert.equal(s.trendPct,123*31/2000*100);
  assert.equal(summarize({targets:{801:5},history:{[date]:{801:2}}},month,today,true,true).trend,null);
 });
+
